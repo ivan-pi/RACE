@@ -152,7 +152,6 @@ void mtxPower::identifyHopelessRegions(std::vector<int> cacheViolatedLevel)
     }
     std::vector<int> hopelessRegion_flag(cacheViolatedLevel.size(), 0);
     int prevHopelessLevel = -2;
-    int hopelessCtr = 0;
     int hopelessBlockCtr = 1;
     for(int i=0; i<(int)cacheViolatedLevel.size(); ++i)
     {
@@ -163,7 +162,6 @@ void mtxPower::identifyHopelessRegions(std::vector<int> cacheViolatedLevel)
             //if consequtive
             hopelessRegion_flag[i-1] = hopelessBlockCtr;
             hopelessRegion_flag[i] = hopelessBlockCtr;
-            hopelessCtr++;
         }
         else
         {
@@ -516,7 +514,6 @@ void mtxPower::findPartition()
 
     totalLevel = levelData->totalLevel;
     createLevelPtr();
-    double nnzr = graph->NNZ/(double)graph->NROW;
     //convert cache Size to elements,
     //i.e. nnz for this matrix that cache can hold
     double bytePerNNZ = getBytePerNNZ();
@@ -881,6 +878,11 @@ void mtxPower::consolidatePartition()
             }
             curLevelCtr++;
         }
+#ifndef LB_REMINDER
+        //sumNNZ and consolidated_curLevelCtr are only read by the LB_REMINDER heuristic
+        UNUSED(sumNNZ);
+        UNUSED(consolidated_curLevelCtr);
+#endif
         int lastLevel = nodePtr[node+1];
         newLevelPtr.push_back(levelPtr[lastLevel]);
 
@@ -995,12 +997,6 @@ void mtxPower::findUnlockCtr()
 #pragma omp atomic
                             ++unlockCtr[l];
                         }
-                        if(0)
-                        {
-                            ERROR_PRINT("Should never be here");
-                            //Suppress unused warning
-                            printf("%d, %d\n", endRow_tid, dangerRowStart);
-                        }
                     }
 
 
@@ -1010,10 +1006,11 @@ void mtxPower::findUnlockCtr()
                             SPLIT_LEVEL_PER_THREAD_BOUNDARY_w_UNLOCK_DANGER_NOREF(l);
                             if(currUnlockRow_b > startRow_tid_b)
                             {
-#pragma omp critical
-                            {
-                            ++boundaryUnlockCtr[_workingRadius_][_radius_][_region_][l];
-                            }
+                                /*a #pragma line inside macro arguments is undefined (clang rejects it)*/
+                                _Pragma("omp critical")
+                                {
+                                    ++boundaryUnlockCtr[_workingRadius_][_radius_][_region_][l];
+                                }
                             }
                        );
 

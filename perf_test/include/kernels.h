@@ -21,22 +21,26 @@ void symm_spmv(densemat* b, sparsemat* mat, densemat* x, int iter);
 void plain_spmv_pow(sparsemat* mat, densemat* x);
 void matPower(sparsemat *A, int power, densemat *x);
 
-//convenience macros
+/* Convenience macros for passing kernel arguments through RACE's void* callback
+ * argument. They DECLARE variables in the enclosing scope (arg_encode/voidArg,
+ * or mat/b/x), so they are not wrapped in a block; use each at most once per
+ * scope. The DECODE macros mark every decoded variable as used, because a
+ * kernel does not need all of them. */
 #define ENCODE_TO_VOID(mat_en, b_en, x_en)\
     kernelArg *arg_encode = new kernelArg;\
-    arg_encode->mat = mat_en;\
-    arg_encode->b = b_en;\
-    arg_encode->x = x_en;\
-    void* voidArg = (void*) arg_encode;\
+    arg_encode->mat = (mat_en);\
+    arg_encode->b = (b_en);\
+    arg_encode->x = (x_en);\
+    void* voidArg = (void*) arg_encode
 
 #define DELETE_ARG()\
-    delete arg_encode;\
-
+    delete arg_encode
 
 #define DECODE_FROM_VOID(voidArg)\
-    kernelArg* arg_decode = (kernelArg*) voidArg;\
+    kernelArg* arg_decode = (kernelArg*) (voidArg);\
     sparsemat* mat = arg_decode->mat;\
     densemat* b = arg_decode->b;\
     densemat* x = arg_decode->x;\
+    (void)mat; (void)b; (void)x
 
 #endif

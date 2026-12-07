@@ -15,7 +15,7 @@
 #include <limits>
 #include "timer.h"
 
-multicoloring::multicoloring(sparsemat *mat_, int colorDist_, int* initPerm_, int* initInvPerm_):mat(mat_), colorDist(colorDist_), initPerm(initPerm_), initInvPerm(initInvPerm_), colorBlockSize_out(-1), ncolors_out(-1), colorPtr_out(NULL), partPtr_out(NULL), perm_out(NULL), invPerm_out(NULL)
+multicoloring::multicoloring(sparsemat *mat_, int colorDist_, int* initPerm_, int* initInvPerm_):initPerm(initPerm_), initInvPerm(initInvPerm_), mat(mat_), colorDist(colorDist_), colorBlockSize_out(-1), ncolors_out(-1), colorPtr_out(NULL), partPtr_out(NULL), perm_out(NULL), invPerm_out(NULL)
 {
     if(colorDist != 1 && colorDist != 2)
     {
@@ -164,6 +164,7 @@ bool multicoloring::doMC()
     free(curcol);
     return 0;
 #else
+    (void)initPerm; (void)initInvPerm; //only used with ColPack
     printf("ColPack not available to perform MC. Please compile and link with ColPack\n");
     return -1;
 #endif
@@ -468,7 +469,7 @@ bool multicoloring::doABMC()
             for (int row=0; row<nrows; ++row) {
                 double temp = 0;
                 int idx = new_rptlocal[row];
-#pragma simd reduction(+:temp)
+#pragma omp simd reduction(+:temp)
                 for (int j=new_rptlocal[row]; j<new_rptlocal[row+1]; j++) {
                     temp = temp + new_vallocal[j] * x[new_collocal[j]];
                 }
@@ -548,6 +549,7 @@ bool multicoloring::doABMC()
     printf("Chosen block size = %d\n", colorBlockSize_out);
     return 0;
 #else
+    (void)initPerm; (void)initInvPerm; //only used with ColPack
     printf("METIS or ColPack not available to perform ABMC. Please compile and link with ColPack and METIS\n");
     return -1;
 #endif

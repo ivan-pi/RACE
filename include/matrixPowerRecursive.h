@@ -30,10 +30,10 @@
 struct MPLeaf
 {
     std::vector<int> nodePtr;
-    int nodeId;
+    int nodeId = -1; //-1: not assigned to a node
 
     //inputs
-    int nrows;
+    int nrows = 0;
     Range range;
     //boundaryRange structure
     //  ->workingBoundaryRadius (tells me what was the max radius parent has
@@ -60,8 +60,8 @@ struct MPLeaf
     std::vector<int> lockTableCtr;
     std::vector<int> unitPtr; //unit contains levelPtrs till next hopelessRegion and a hopelessRegion
     std::vector<int> unitNodePtr; //unit contains levelPtrs till next hopelessRegion and a hopelessRegion
-    int parent;
-    int stage;
+    int parent = -1;
+    int stage = 0;
     std::vector<int> children;
     std::vector<int> childrenNodeStart;
 };

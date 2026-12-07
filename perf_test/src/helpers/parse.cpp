@@ -146,10 +146,9 @@ void parser::help()
     printf("%s\n",HLINE);
     for(int i=0; i<numOptions; ++i)
     {
-        char* long_opt;
-        asprintf(&long_opt,"--%s", long_options[i].gnu_opt.name);
+        char long_opt[64];
+        snprintf(long_opt, sizeof(long_opt), "--%s", long_options[i].gnu_opt.name);
         printf("-%c or  %-12s |\t %-65s |\n", ((char) long_options[i].gnu_opt.val), long_opt, long_options[i].desc);
-        free(long_opt);
     }
 
     printf("%s\n\n", HLINE);

@@ -134,6 +134,20 @@ class RACE::Interface{
         void getInvPerm(int **invPerm_, int *len_);
         int getNumThreads();
 
+        // Level structure of the matrix-power traversal (RACE::POWER only,
+        // valid after RACEColor()), e.g. for tracing or visualisation.
+        // The preprocessing builds a tree: node 0 covers all rows; nodes with
+        // stage > 0 are recursive refinements of level ranges that did not
+        // fit the cache ("hopeless" regions).
+        int getPowerTreeSize();
+        // For tree node `node`: the BFS level boundaries in the permuted row
+        // numbering returned by getPerm (level l holds rows
+        // [levelPtr[l], levelPtr[l+1]), so len = number of levels + 1),
+        // plus optionally the node's recursion stage, its parent (-1 for the
+        // root) and its row range [rowStart, rowEnd). The caller owns
+        // *levelPtr_ and frees it with delete[].
+        RACE_error getPowerLevelPtr(int node, int **levelPtr_, int *len_, int *stage_=NULL, int *parent_=NULL, int *rowStart_=NULL, int *rowEnd_=NULL);
+
         // MPI additions, potentially needed for future work
         void passGlobalRows(int globalStartRow, int globalEndRow);
         void compressColIdx();
@@ -213,63 +227,5 @@ namespace RACE
     void powerInitRowPtrNumaLocalFunc(int start, int end, int pow, int subPow, int numa_domain, void* arg);
     void powerInitMtxVecNumaLocalFunc(int start, int end, int pow, int subPow, int numa_domain, void* arg);
 }
-
-struct matValArg
-{
-    int nrow;
-    int *rowPtr;
-    int *col;
-    double *val;
-    double *x;
-};
-
-#define ENCODE_ARG(_nrow_, _rowPtr_, _col_, _val_, _x_)\
-    matValArg *newArg_ = new matValArg;\
-    newArg_->nrow = _nrow_;\
-    newArg_->rowPtr = _rowPtr_;\
-    newArg_->col = _col_;\
-    newArg_->val = _val_;\
-    newArg_->x = _x_;\
-    void *voidArg = (void*) newArg_;
-
-#define DECODE_ARG(_voidArg_)\
-    matValArg *nonVoidArg_ = (matValArg*) _voidArg_;\
-    int nrow = nonVoidArg_->nrow;\
-    int* rowPtr = nonVoidArg_->rowPtr;\
-    int* col = nonVoidArg_->col;\
-    double* val = nonVoidArg_->val;\
-    double* x = nonVoidArg_->x;\
-
-#define DELETE_ARG()\
-    delete newArg_;
-
-struct matValNumaLocalArg
-{
-    int nrow;
-    int **rowPtr;
-    int **col;
-    double **val;
-    double *x;
-};
-
-
-#define ENCODE_NUMA_LOCAL_ARG(_nrow_, _rowPtr_, _col_, _val_, _x_)\
-    matValNumaLocalArg *newArg_ = new matValNumaLocalArg;\
-    newArg_->nrow = _nrow_;\
-    newArg_->rowPtr = _rowPtr_;\
-    newArg_->col = _col_;\
-    newArg_->val = _val_;\
-    newArg_->x = _x_;\
-    void *voidArg = (void*) newArg_;
-
-#define DECODE_NUMA_LOCAL_ARG(_voidArg_)\
-    matValNumaLocalArg *nonVoidArg_ = (matValNumaLocalArg*) _voidArg_;\
-    int nrow = nonVoidArg_->nrow;\
-    int** rowPtr = nonVoidArg_->rowPtr;\
-    int** col = nonVoidArg_->col;\
-    double** val = nonVoidArg_->val;\
-    double* x = nonVoidArg_->x;\
-
-
 
 #endif

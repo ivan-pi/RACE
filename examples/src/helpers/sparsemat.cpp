@@ -5,7 +5,9 @@
 #include <vector>
 #include <sys/mman.h>
 #include "config_eg.h"
+#ifdef RACE_HAVE_MKL
 #include <mkl.h>
+#endif
 #ifdef RACE_USE_SPMP
     #include "SpMP/CSR.hpp"
     #include "SpMP/reordering/BFSBipartite.hpp"
@@ -18,7 +20,7 @@
     #include "metis.h"
 #endif
 
-sparsemat::sparsemat():nrows(0), nnz(0), ce(NULL), val(NULL), rowPtr(NULL), col(NULL), nnz_symm(0), rowPtr_symm(NULL), col_symm(NULL), val_symm(NULL), diagFirst(false), colorType("RACE"), colorBlockSize(64), colorDist(-1), ncolors(-1), colorPtr(NULL), partPtr(NULL), block_size(1), rcmInvPerm(NULL), rcmPerm(NULL), finalPerm(NULL), finalInvPerm(NULL), symm_hint(false)
+sparsemat::sparsemat():nrows(0), ncols(0), nnz(0), ce(NULL), rowPtr(NULL), col(NULL), val(NULL), block_size(1), rcmPerm(NULL), rcmInvPerm(NULL), finalPerm(NULL), finalInvPerm(NULL), symm_hint(false), nnz_symm(0), rowPtr_symm(NULL), col_symm(NULL), val_symm(NULL), diagFirst(false), colorType("RACE"), colorBlockSize(64), colorDist(-1), ncolors(-1), colorPtr(NULL), partPtr(NULL)
 {
 }
 
@@ -129,7 +131,6 @@ bool sparsemat::readFile(char* filename)
 
     bool compatible_flag = (mm_is_sparse(matcode) && (mm_is_real(matcode)||mm_is_pattern(matcode))) && (mm_is_symmetric(matcode) || mm_is_general(matcode));
     bool symm_flag = mm_is_symmetric(matcode);
-    bool pattern_flag = mm_is_pattern(matcode);
 
     if(!compatible_flag)
     {
@@ -280,6 +281,7 @@ bool sparsemat::readFile(char* filename)
 
 bool sparsemat::convertToBCSR(int b_r)
 {
+#ifdef RACE_HAVE_MKL
     if(rcmPerm)
     {
         permute(rcmPerm, rcmInvPerm);
@@ -401,12 +403,15 @@ bool sparsemat::convertToBCSR(int b_r)
         //doRCM();
     }
     return success_flag;
+#else
+    (void) b_r;
+    printf("convertToBCSR needs MKL (RACE examples built without MKL)\n");
+    return false;
+#endif
 }
 
 bool sparsemat::isAnyDiagZero()
 {
-    //check whether a new allocation is necessary
-    int extra_nnz=0;
     for(int row=0; row<nrows; ++row)
     {
         bool diagHit = false;
@@ -1191,6 +1196,8 @@ bool sparsemat::doMETIS(int blocksize, int start_row, int end_row, int *initPerm
 */
     return success_flag;
 #else
+    (void)blocksize; (void)start_row; (void)end_row;
+    (void)initPerm; (void)initInvPerm; (void)outInvPerm;
     return false;
 #endif
 }
@@ -1199,6 +1206,7 @@ bool sparsemat::doMETIS(int blocksize, int start_row, int end_row, int *initPerm
 //RACE pinning, which is necessary for NUMA init
 void sparsemat::pinOMP(int nthreads)
 {
+    (void)nthreads; //the thread count is taken from the RACE engine
     omp_set_dynamic(0);    //  Explicitly disable dynamic teams
     int availableThreads = ce->getNumThreads();
     omp_set_num_threads(availableThreads);
@@ -1377,8 +1385,8 @@ NUMAmat::~NUMAmat()
 inline void MAT_NUM_VEC_ACCESSES(int start, int end, int pow, int numa_domain, void* args)
 {
     DECODE_FROM_VOID(args);
+    (void)numa_domain;
 
-    int nrows=mat->nrows;
     for(int row=start; row<end; ++row)
     {
         x->val[row]++;
@@ -1399,8 +1407,8 @@ inline void MAT_NUM_VEC_ACCESSES(int start, int end, int pow, int numa_domain, v
 inline void MAT_NUM_VEC_ACCESSES_w_subPower(int start, int end, int pow, int subPow, int numa_domain, void* args)
 {
     DECODE_FROM_VOID(args);
+    (void)numa_domain;
 
-    int nrows=mat->nrows;
     for(int row=start; row<end; ++row)
     {
         x->val[row]++;

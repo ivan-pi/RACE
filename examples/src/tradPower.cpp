@@ -37,7 +37,6 @@ int main(const int argc, char * argv[])
     LIKWID_MARKER_INIT;
 #endif
 
-    int err;
     parser param;
     if(!param.parse_arg(argc, argv))
     {

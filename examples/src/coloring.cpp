@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <omp.h>
 #include "mmio.h"
 #include "time.h"
@@ -41,7 +42,7 @@ void capitalize(char* beg)
     }\
     std::vector<double> time_quantiles = Quantile(time, {0, 0.25, 0.5, 0.75, 1});\
     char* capsKernel;\
-    asprintf(&capsKernel, "%s", #kernelName);\
+    capsKernel = strdup(#kernelName);\
     capitalize(capsKernel);\
     printf("Obtained Perf of %s : ", capsKernel);\
     Quantile_print(time_quantiles, flopPerNnz*nnz_update, true);\
@@ -55,7 +56,6 @@ void capitalize(char* beg)
 int main(const int argc, char * argv[])
 {
 
-    int err;
     parser param;
     if(!param.parse_arg(argc, argv))
     {

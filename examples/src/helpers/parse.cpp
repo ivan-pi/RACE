@@ -14,7 +14,7 @@ my_option::my_option()
 {
 }
 
-parser::parser():mat_file(NULL), iter(-1), cores(1), smt(1), cache_size(2), pin(FILL), validate(false), tol(1e-4), convTol(1e-16), RCM_flag(false), colorType("RACE"), prgname("a.out"), convFile(NULL), numOptions(13)
+parser::parser():mat_file(NULL), iter(-1), cores(1), smt(1), nodes(1), cache_size(2), pin(FILL), validate(false), tol(1e-4), convTol(1e-16), RCM_flag(false), colorType("RACE"), convFile(NULL), prgname("a.out"), numOptions(13)
 {
     long_options = new my_option[numOptions+1];
 
@@ -206,10 +206,9 @@ void parser::help()
     printf("%s\n",HLINE);
     for(int i=0; i<numOptions; ++i)
     {
-        char* long_opt;
-        asprintf(&long_opt,"--%s", long_options[i].gnu_opt.name);
+        char long_opt[64];
+        snprintf(long_opt, sizeof(long_opt), "--%s", long_options[i].gnu_opt.name);
         printf("-%c or  %-12s |\t %-85s |\n", ((char) long_options[i].gnu_opt.val), long_opt, long_options[i].desc);
-        free(long_opt);
     }
 
     printf("%s\n\n", HLINE);

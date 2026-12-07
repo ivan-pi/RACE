@@ -287,6 +287,7 @@ int mm_write_mtx_array_size(FILE *f, int M, int N)
 int mm_read_mtx_crd_data(FILE *f, int M, int N, int nz, int I_[], int J[],
         double val[], MM_typecode matcode)
 {
+    (void)M; (void)N; //the matrix size is not needed to read the entries
     int i;
     if (mm_is_complex(matcode))
     {

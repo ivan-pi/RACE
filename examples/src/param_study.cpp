@@ -17,7 +17,6 @@
 int main(const int argc, char * argv[])
 {
 
-    int err;
     parser param;
     if(!param.parse_arg(argc, argv))
     {

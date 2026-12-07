@@ -28,7 +28,8 @@
 #include <typeinfo>
 #include "machine.h"
 #include "macros.h"
-#include <emmintrin.h>
+#include "cpu_relax.h"
+#include "omp_compat.h"
 #include <cmath>
 
 #define POWER_WITH_FLUSH_LOCK
@@ -419,41 +420,38 @@ void FuncManager::powerRun()
 #endif
 
 #define NODE_BARRIER_RESET(_node_id_, _localTid_)\
-{\
-    if(_localTid_==0)\
+do {\
+    if((_localTid_)==0)\
     {\
-        barrierCount[_node_id_*CL_pad] = 0;\
-        nodeBarrier[_node_id_*CL_pad] = 0;\
+        barrierCount[(_node_id_)*CL_pad] = 0;\
+        nodeBarrier[(_node_id_)*CL_pad] = 0;\
     }\
     privateBarrierCount = 0;\
-}
+} while(0)
 
 #define NODE_BARRIER_INIT(_node_id_, _localTid_)\
-{\
-    if(_localTid_==0)\
+do {\
+    if((_localTid_)==0)\
     {\
-        barrierCount[_node_id_*CL_pad]++;\
+        RACE_STORE_RELEASE(barrierCount[(_node_id_)*CL_pad], barrierCount[(_node_id_)*CL_pad]+1);\
     }\
     privateBarrierCount++;\
-}
+} while(0)
 
 
 #define NODE_BARRIER_SYNC(_node_id_)\
-{\
-    while(privateBarrierCount != barrierCount[_node_id_*CL_pad])\
+do {\
+    while(privateBarrierCount != RACE_LOAD_ACQUIRE(barrierCount[(_node_id_)*CL_pad]))\
     {\
-        _mm_pause();\
-        /*printf("tid=%d, parent = %d, privateBarrierCount = %d, barrierCount=%d\n", tid, parent, privateBarrierCount, barrierCount[_node_id_*CL_pad]);*/\
+        RACE_CPU_RELAX();\
     }\
-    _Pragma("omp atomic")\
-        nodeBarrier[_node_id_*CL_pad]++;\
-    while(nodeBarrier[_node_id_*CL_pad] < (privateBarrierCount/*[_node_id_*CL_pad]*/*threadPerNode))\
+    _Pragma("omp atomic seq_cst")\
+        nodeBarrier[(_node_id_)*CL_pad]++;\
+    while(RACE_LOAD_ACQUIRE(nodeBarrier[(_node_id_)*CL_pad]) < (privateBarrierCount*threadPerNode))\
     {\
-         /*printf("parent = %d, localtid = %d, tid = %d, Waiting to sync in node = %d, nodeBarrier (lhs) = %d, barrierCount = %d, threadPerNode = %d\n", parent, localTid, tid, _node_id_, nodeBarrier[_node_id_*CL_pad], barrierCount[_node_id_*CL_pad], threadPerNode);*/\
-        _mm_pause();\
+        RACE_CPU_RELAX();\
     }\
-    /*printf("@@@@@ tid=%d I lefttttt @@@@\n", tid);*/\
-}
+} while(0)
 
 void FuncManager::initPowerRun(int parent)
 {
@@ -559,60 +557,60 @@ void FuncManager::NUMAInitPower()
 #ifdef POWER_WITH_FLUSH_LOCK
 
 #define UNLOCK(_level_, _pow_)\
-{\
-    if(localTid < unlockCtr->at(_level_+1))\
+do {\
+    if(localTid < unlockCtr->at((_level_)+1))\
     {\
-        if((_level_ >= 0) && (_pow_ <= totPower-1))\
+        if(((_level_) >= 0) && ((_pow_) <= totPower-1))\
         {\
-            _Pragma("omp atomic")\
-            lockTableCtr[parent][_level_*totPower+_pow_]++;\
+            _Pragma("omp atomic seq_cst")\
+            lockTableCtr[parent][(_level_)*totPower+(_pow_)]++;\
         }\
     }\
-}
+} while(0)
 
 #ifdef RACE_DEBUG
 
 #define WAIT(_level_, _pow_)\
-{\
-    if(((activethreads>1) && (_pow_ != 0)) && (_level_!=(endLevel-1)))\
+do {\
+    if(((activethreads>1) && ((_pow_) != 0)) && ((_level_)!=(endLevel-1)))\
     {\
-        while(lockTableCtr[parent][_level_*totPower+_pow_] != unlockCtr->at(_level_+1))\
+        while(RACE_LOAD_ACQUIRE(lockTableCtr[parent][(_level_)*totPower+(_pow_)]) != unlockCtr->at((_level_)+1))\
         {\
-            _mm_pause();\
-            printf("Parent = %d, Tid = %d, Waiting on %d, need to reach %d, pow = %d, level = %d\n", parent, tid, lockTableCtr[parent][_level_*totPower+_pow_], unlockCtr->at(_level_+1), _pow_, _level_);\
-            /*printf("Tid = %d, Waiting on %d, need to reach %d, pow = %d, level = %d, startRow_tid = %d, unlock = %d, danger = %d, endRow_tid = %d\n", tid, lockTableCtr[parent][_level_*totPower+_pow_], unlockCtr->at(_level_), _pow_, _level_, startRow_tid, currUnlockRow, dangerRowStart, endRow_tid);*/\
+            RACE_CPU_RELAX();\
+            printf("Parent = %d, Tid = %d, Waiting on %d, need to reach %d, pow = %d, level = %d\n", parent, tid, lockTableCtr[parent][(_level_)*totPower+(_pow_)], unlockCtr->at((_level_)+1), (_pow_), (_level_));\
         }\
     }\
-}\
+} while(0)
 
 #else
 
 #define WAIT(_level_, _pow_)\
-{\
-    if(((activethreads>1) && (_pow_ != 0)) && (_level_!=(endLevel-1)))\
+do {\
+    if(((activethreads>1) && ((_pow_) != 0)) && ((_level_)!=(endLevel-1)))\
     {\
-        while(lockTableCtr[parent][_level_*totPower+_pow_] != unlockCtr->at(_level_+1))\
+        while(RACE_LOAD_ACQUIRE(lockTableCtr[parent][(_level_)*totPower+(_pow_)]) != unlockCtr->at((_level_)+1))\
         {\
-            _mm_pause();\
+            RACE_CPU_RELAX();\
         }\
     }\
-}\
-
+} while(0)
 
 #endif
 
-#define BOUNDARY_WORK\
+/* object-like: the body starts on the next line, so keep it indented */
+#define BOUNDARY_WORK \
+    do {\
     if((pow > 0) && (pow < (totPower-1)))\
     {\
         EXEC_BOUNDARY_STRUCTURE_w_wave_shape((*boundaryLevelPtr), pow, \
                         SPLIT_LEVEL_PER_THREAD_BOUNDARY(powLevel);\
                         if(endRow_tid_b > startRow_tid_b) /*there wont be region if this is not true*/\
                         {\
-                            /*printf("tid = %d, rowPerThread = %d, doing boundary [%d, %d] with pow = %d, powLevel = %d\n", omp_get_thread_num(), _RowPerThreadBoundary_, startRow_tid_b, endRow_tid_b, pow, powLevel);*/\
                             powerFunc(startRow_tid_b, endRow_tid_b, curMainPow+1, curSubPow+1, numaLocalArg, args);\
                         }\
                 );\
-    }
+    }\
+} while(0)
 
 //startSlope and endSlope of computation
 inline void FuncManager::powerCallGeneral(int startLevel, int endLevel, int boundaryStart, int boundaryEnd, int startSlope, int endSlope, const std::vector<int> *levelPtr, const std::vector<std::map<int, std::vector<std::vector<int>>>>* boundaryLevelPtr, const std::vector<int> *unlockRow, const std::vector<std::map<int, std::vector<std::vector<int>>>>* boundaryUnlockRow, const std::vector<int> *unlockCtr, const std::vector<int> *dangerRow, const std::vector<std::map<int, std::vector<std::vector<int>>>>* boundaryDangerRow, int numaLocalArg, int offset, int parent)
@@ -645,9 +643,9 @@ inline void FuncManager::powerCallGeneral(int startLevel, int endLevel, int boun
             if( (powLevel >= boundaryLeft) && (powLevel < boundaryRight) )
             {
                 //wait till powLevel is free; use ctr[powLevel] == threads*(pow)
-                while(lockCtr[parent][powLevel] < threadPerNode*pow)
+                while(RACE_LOAD_ACQUIRE(lockCtr[parent][powLevel]) < threadPerNode*pow)
                 {
-                    _mm_pause();
+                    RACE_CPU_RELAX();
 #ifdef RACE_DEBUG
                     printf("lock ctr = %d, parent = %d, pow = %d, level = %d\n", lockCtr[parent][powLevel], parent, pow, powLevel);
 #endif
@@ -813,7 +811,7 @@ inline void FuncManager::powerCallGeneral(int startLevel, int endLevel, int boun
                     printf("4. call tid = %d, [%d, %d], pow = %d, level = %d\n", omp_get_thread_num(), dangerRowStart, endRow_tid, pow, powLevel);
 #endif
                 }
-#pragma omp atomic //atomic is update by default
+#pragma omp atomic seq_cst //release: publishes the rows written before it
                 lockCtr[parent][powLevel] ++;
             } //trapezoidal-wave
         } //pow
@@ -839,9 +837,9 @@ inline void FuncManager::powerCallHopelessRightReminder(int leftmostLevel, const
             int curSubPow = static_cast<int>(p%subPower);
 
             int powLevel = curLevel-p;
-            while(lockCtr[parent][powLevel] < threadPerNode*p)
+            while(RACE_LOAD_ACQUIRE(lockCtr[parent][powLevel]) < threadPerNode*p)
             {
-                _mm_pause();
+                RACE_CPU_RELAX();
 #ifdef RACE_DEBUG
                 printf("Right reminder: lock ctr = %d, parent = %d, pow = %d, level = %d\n", lockCtr[parent][powLevel], parent, p, powLevel);
 #endif
@@ -876,7 +874,7 @@ inline void FuncManager::powerCallHopelessRightReminder(int leftmostLevel, const
             {
                 UNLOCK((powLevel-1), (p+1));
             }
-#pragma omp atomic //atomic is update by default
+#pragma omp atomic seq_cst //release: publishes the rows written before it
             lockCtr[parent][powLevel] ++;
 
         }
@@ -910,9 +908,9 @@ inline void FuncManager::powerCallHopelessLeftReminder(int rightmostLevel, const
 
             int powLevel = curLevel+((totPower-1)-p);
 
-            while(lockCtr[parent][powLevel] < threadPerNode*p)
+            while(RACE_LOAD_ACQUIRE(lockCtr[parent][powLevel]) < threadPerNode*p)
             {
-                _mm_pause();
+                RACE_CPU_RELAX();
 #ifdef RACE_DEBUG
                 printf("Left reminder: lock ctr = %d, parent = %d, pow = %d, level = %d, startPow = %d, rightmostLevel = %d\n", lockCtr[parent][powLevel], parent, p, powLevel, startPow, rightmostLevel);
 #endif
@@ -944,7 +942,7 @@ inline void FuncManager::powerCallHopelessLeftReminder(int rightmostLevel, const
             {
                 UNLOCK((powLevel-1), (p+1));
             }
-#pragma omp atomic //atomic is update by default
+#pragma omp atomic seq_cst //release: publishes the rows written before it
             lockCtr[parent][powLevel] ++;
 
         }
@@ -969,7 +967,7 @@ inline void FuncManager::mpiPreComputation(const std::vector<int> *distFromRemot
     // for pow=1 and subPow=1
     // Note we expect remote elements of x vector when computing with pow=1 and
     // subPow=1
-#pragma omp master
+RACE_OMP_MASTER
 {
 #ifdef RACE_DEBUG
     printf("mpiPreComputation -> Communicating Power: %d halos.\n", 0);
@@ -1030,7 +1028,7 @@ inline void FuncManager::mpiPostComputation(const std::vector<int> *distFromRemo
 
             int remoteMainPow = static_cast<int>((p)/subPower); // NOTE: not sure about these two, just copied from example
             int remoteSubPow = static_cast<int>((p)%subPower);
-#pragma omp master
+RACE_OMP_MASTER
         {
 #ifdef RACE_DEBUG
             printf("mpiPostComputation -> Communicating Power: %d halos\n", remoteMainPow);
@@ -1149,10 +1147,8 @@ void FuncManager::recursivePowerCallSerial(int parent)
         //this shouldn't be a problem
         std::vector<MPLeaf>* tree = &(matPower->tree);
         std::vector<int>* nodePtr = &(tree->at(parent).nodePtr);
-        std::vector<int>* nodePtrRoot = &(tree->at(0).nodePtr);
         std::vector<int>* levelPtr  = &(tree->at(parent).lp);
         std::vector<std::map<int, std::vector<std::vector<int>>>>* boundaryLevelPtr = &(tree->at(parent).blp);
-        std::vector<int>* levelPtrRoot  = &(tree->at(0).lp);
         std::vector<int>* unlockRow = &(tree->at(parent).unlockRow);
         std::vector<std::map<int, std::vector<std::vector<int>>>>* boundaryUnlockRow = &(tree->at(parent).boundaryUnlockRow);
         std::vector<int>* dangerRow = &(tree->at(parent).dangerRow);
@@ -1161,7 +1157,9 @@ void FuncManager::recursivePowerCallSerial(int parent)
         std::vector<int>* unitPtr = &(tree->at(parent).unitPtr);
         std::vector<int>* unitNodePtr = &(tree->at(parent).unitNodePtr);
         std::vector<int>* childrenNodeStart = &(tree->at(parent).childrenNodeStart);
+#ifdef RACE_ENABLE_MPI_MPK
         std::vector<int>* distFromRemotePtr = matPower->getDistFromRemotePtr();
+#endif
 
         //all delete after putting reminder with general
         //int totPower = totPower;
@@ -1176,7 +1174,7 @@ void FuncManager::recursivePowerCallSerial(int parent)
         //current NUMA domain if MPI boundary is present
         //This means currently only one NUMA domain will work
         //which is fine as we will support MPI
-        //offset = levelPtrRoot->at(nodePtrRoot->at(numaLocalArg));
+        //offset = tree->at(0).lp.at(tree->at(0).nodePtr.at(numaLocalArg));
 
         int numNodes = 1;
         int nodePos = 0;
@@ -1202,8 +1200,8 @@ void FuncManager::recursivePowerCallSerial(int parent)
         }
 
 
-        bool haveMPI = false;
 #ifdef RACE_ENABLE_MPI_MPK
+        bool haveMPI = false;
 
         if(!distFromRemotePtr->empty())
         {
@@ -1468,12 +1466,16 @@ void FuncManager::Run(bool rev_)
                   */
         int root = 0;
 #ifdef RACE_KERNEL_THREAD_OMP
+        #if defined(__INTEL_COMPILER) || defined(__INTEL_LLVM_COMPILER)
         kmp_set_warnings_off(); //so that it doesnt complain on deprecated omp_set_nested(), which is required for Intel 2019 and lower
+        #endif
         int resetNestedState = omp_get_max_active_levels();
         int resetDynamicState = omp_get_dynamic();
+#if RACE_OMP_NEEDS_SET_NESTED
         int resetNested = omp_get_nested();
         //set nested parallelism
         omp_set_nested(1);
+#endif
         omp_set_max_active_levels(zoneTree->maxStages()+2);//+2 for safety
         omp_set_dynamic(0);
         recursiveFun(root);
@@ -1481,7 +1483,9 @@ void FuncManager::Run(bool rev_)
         //reset states
         omp_set_max_active_levels(resetNestedState);
         omp_set_dynamic(resetDynamicState);
+#if RACE_OMP_NEEDS_SET_NESTED
         omp_set_nested(resetNested);
+#endif
 #else
 
         // START_TIME(main_fn_call);

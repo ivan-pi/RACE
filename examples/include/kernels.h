@@ -4,7 +4,10 @@
 #include "sparsemat.h"
 #include "densemat.h"
 #include <complex>
+#include "config_eg.h"
+#ifdef RACE_HAVE_MKL
 #include <mkl.h>
+#endif
 
 struct kernelArg
 {
@@ -44,12 +47,14 @@ void plain_spmv_only_highest(sparsemat* mat, densemat* x, int power);
 void plain_spmv_numa(NUMAmat* mat, densemat* x);
 
 
+#ifdef RACE_HAVE_MKL
 void mkl_spmv(densemat* b, sparsemat* mat, densemat* x, bool symm=false);
 void mkl_spmv(sparsemat* mat, densemat* x, bool symm=false);
 sparse_matrix_t* mkl_ie_setup(sparsemat* mat, int niter, bool symm=false);
 void mkl_ie_spmv(densemat* b, sparse_matrix_t* mat, densemat* x, bool symm=false);
 void mkl_ie_spmv(sparse_matrix_t* mat, densemat* x, bool symm=false);
 void mkl_ie_free(sparse_matrix_t* A);
+#endif
 void matPower(sparsemat* A, int power, densemat *x);
 void matPower_only_highest(sparsemat* A, int power, densemat *x);
 void matPowerNuma(NUMAmat* A, int power, densemat *x);
@@ -69,61 +74,62 @@ splitHandle* matPower_split_init(sparsemat* L, sparsemat *U);
 void matPower_split_destroy(splitHandle* handle);
 void matPower_split(splitHandle *handle, int power, densemat *x);
 
-//convenience macros
+/* Convenience macros for passing kernel arguments through RACE's void* callback
+ * argument. They DECLARE variables in the enclosing scope (arg_encode/voidArg,
+ * or mat/b/x), so they are not wrapped in a block; use each at most once per
+ * scope. The DECODE macros mark every decoded variable as used, because a
+ * kernel does not need all of them. */
 #define ENCODE_TO_VOID(mat_en, b_en, x_en)\
     kernelArg *arg_encode = new kernelArg;\
-    arg_encode->mat = mat_en;\
-    arg_encode->b = b_en;\
-    arg_encode->x = x_en;\
-    void* voidArg = (void*) arg_encode;\
+    arg_encode->mat = (mat_en);\
+    arg_encode->b = (b_en);\
+    arg_encode->x = (x_en);\
+    void* voidArg = (void*) arg_encode
 
 #define DELETE_ARG()\
-    delete arg_encode;\
-
+    delete arg_encode
 
 #define DECODE_FROM_VOID(voidArg)\
-    kernelArg* arg_decode = (kernelArg*) voidArg;\
+    kernelArg* arg_decode = (kernelArg*) (voidArg);\
     sparsemat* mat = arg_decode->mat;\
     densemat* b = arg_decode->b;\
     densemat* x = arg_decode->x;\
-
+    (void)mat; (void)b; (void)x
 
 #define ENCODE_TO_VOID_NUMA(mat_en, b_en, x_en)\
     kernelNumaArg *arg_encode = new kernelNumaArg;\
-    arg_encode->mat = mat_en;\
-    arg_encode->b = b_en;\
-    arg_encode->x = x_en;\
-    void* voidArg = (void*) arg_encode;\
-
+    arg_encode->mat = (mat_en);\
+    arg_encode->b = (b_en);\
+    arg_encode->x = (x_en);\
+    void* voidArg = (void*) arg_encode
 
 #define DECODE_FROM_VOID_NUMA(voidArg)\
-    kernelNumaArg* arg_decode = (kernelNumaArg*) voidArg;\
+    kernelNumaArg* arg_decode = (kernelNumaArg*) (voidArg);\
     NUMAmat* mat = arg_decode->mat;\
     densemat* b = arg_decode->b;\
     densemat* x = arg_decode->x;\
+    (void)mat; (void)b; (void)x
 
-//convenience macros
 #define ENCODE_TO_VOID_SPLIT(mat_en, a_en, b_en, x_en, _NAME_)\
     kernelArg_split *arg_encode_##_NAME_ = new kernelArg_split;\
-    arg_encode_##_NAME_->mat = mat_en;\
-    arg_encode_##_NAME_->a = a_en;\
-    arg_encode_##_NAME_->b = b_en;\
-    arg_encode_##_NAME_->x = x_en;\
-    void* voidArg_##_NAME_ = (void*) arg_encode_##_NAME_;\
+    arg_encode_##_NAME_->mat = (mat_en);\
+    arg_encode_##_NAME_->a = (a_en);\
+    arg_encode_##_NAME_->b = (b_en);\
+    arg_encode_##_NAME_->x = (x_en);\
+    void* voidArg_##_NAME_ = (void*) arg_encode_##_NAME_
 
 #define UPDATE_X_SPLIT(x_en, _NAME_)\
-    arg_encode_##_NAME_->x = x_en;\
+    (arg_encode_##_NAME_->x = (x_en))
 
 #define DELETE_ARG_SPLIT(_NAME_)\
-    delete arg_encode_##_NAME_;\
-
+    delete arg_encode_##_NAME_
 
 #define DECODE_FROM_VOID_SPLIT(voidArg, _NAME_)\
-    kernelArg_split* arg_decode_##_NAME_ = (kernelArg_split*) voidArg;\
+    kernelArg_split* arg_decode_##_NAME_ = (kernelArg_split*) (voidArg);\
     sparsemat* mat = arg_decode_##_NAME_->mat;\
     densemat* a = arg_decode_##_NAME_->a;\
     densemat* b = arg_decode_##_NAME_->b;\
     densemat* x = arg_decode_##_NAME_->x;\
-
+    (void)mat; (void)a; (void)b; (void)x
 
 #endif

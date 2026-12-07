@@ -222,7 +222,9 @@ inline void PLAIN_SPMV_POW_KERNEL(int start, int end, int pow, int numa_domain, 
             }*/
             double tmp = 0;
             const int offset = (pow-1)*mat->nrows;
+#if defined(__INTEL_COMPILER)
 #pragma nounroll
+#endif
 #pragma omp simd simdlen(VECTOR_LENGTH) reduction(+:tmp)
             for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)
             {

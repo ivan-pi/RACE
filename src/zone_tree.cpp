@@ -37,7 +37,7 @@ ZoneLeaf::ZoneLeaf(int rangeLo_, int rangeHi_, int parent_):valueZ(2),nthreadsZ(
     valueZ[1] = rangeHi_;
 }
 
-ZoneTree::ZoneTree(RACE::dist dist_, RACE::d2Method d2Type_, RACE::LBTarget lbTarget_):cachedTree(NULL),dist(dist_),d2Type(d2Type_),lbTarget(lbTarget_),tree(NULL), maxStages_store(1)
+ZoneTree::ZoneTree(RACE::dist dist_, RACE::d2Method d2Type_, RACE::LBTarget lbTarget_):cachedTree(NULL), maxStages_store(1), dist(dist_), d2Type(d2Type_), lbTarget(lbTarget_), tree(NULL)
 {
     tree = new tree_t;
     cachedTree = new tree_t;

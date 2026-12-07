@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <omp.h>
 #include "mmio.h"
 #include "time.h"
@@ -44,7 +45,6 @@ double scaleFn(int i, double scale)
 {\
     std::vector<double> time; /*(num_trials, 0);*/\
     INIT_TIMER(kernel);\
-    bool converged = false;\
     actualIter = 0;\
     for(int trial=0; trial<num_trials; ++trial)\
     {\
@@ -74,7 +74,6 @@ double scaleFn(int i, double scale)
                 }\
                 if(errNorm < param.convTol)\
                 {\
-                    converged = true;\
                     break;\
                 }\
             }\
@@ -90,7 +89,7 @@ double scaleFn(int i, double scale)
     }\
     std::vector<double> time_quantiles = Quantile(time, {0, 0.25, 0.5, 0.75, 1});\
     char* capsKernel;\
-    asprintf(&capsKernel, "%s", #kernel);\
+    capsKernel = strdup(#kernel);\
     capitalize(capsKernel);\
     /*printf("Obtained Perf of %s : %8.4f GFlop/s ; Time = %8.5f s\n", capsKernel, flopPerNnz*nnz_update/(time), time);*/\
     printf("Obtained Perf of %s : ", capsKernel);\
