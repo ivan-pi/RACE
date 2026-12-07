@@ -1,4 +1,4 @@
-cmake_minimum_required (VERSION 3.8)
+cmake_minimum_required (VERSION 3.10...3.31)
 project (RACE)
 
 set(RACE_VERSION_MAJOR 0)
@@ -104,7 +104,7 @@ if (RACE_USE_GAP)
         ExternalProject_Add(GAP
             PREFIX ${PROJECT_BINARY_DIR}/GAP
             URL https://github.com/sbeamer/gapbs/archive/refs/heads/master.zip
-            PATCH_COMMAND ${PROJECT_SOURCE_DIR}/GAP_patch.sh ${PROJECT_BINARY_DIR}/GAP/src/GAP
+            PATCH_COMMAND sh ${PROJECT_SOURCE_DIR}/GAP_patch.sh ${PROJECT_BINARY_DIR}/GAP/src/GAP
             CONFIGURE_COMMAND ""
             BUILD_COMMAND ""
             BUILD_IN_SOURCE 1
@@ -171,7 +171,15 @@ set(HWLOC_LIBRARIES ${LIBHWLOC})
 set(RACE_THREAD_METHOD OpenMP CACHE STRING "Which threading method should be used for the kernel: options are OpenMP or PThread")
 
 #AutodetectHostArchitecture()
-OptimizeForArchitecture()
+# OptimizeForArchitecture() only knows x86 CPUs: on Arm it reports "generic"
+# and probes x86-only -march/-mno-sse* flags. Its flag list is not used for the
+# build anyway (only TARGET_ARCHITECTURE is), so on Arm just skip it.
+if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
+    set(TARGET_ARCHITECTURE "${CMAKE_SYSTEM_PROCESSOR}")
+    message(STATUS "Arm host: skipping x86 architecture detection (TARGET_ARCHITECTURE=${TARGET_ARCHITECTURE})")
+else()
+    OptimizeForArchitecture()
+endif()
 
 
 set(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -O3 -fPIC -std=c99 -Wall -Wextra") # -Werror") # -pedantic")
