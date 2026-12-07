@@ -432,7 +432,7 @@ void FuncManager::powerRun()
 {\
     if(_localTid_==0)\
     {\
-        barrierCount[_node_id_*CL_pad]++;\
+        RACE_STORE_RELEASE(barrierCount[_node_id_*CL_pad], barrierCount[_node_id_*CL_pad]+1);\
     }\
     privateBarrierCount++;\
 }
@@ -440,14 +440,14 @@ void FuncManager::powerRun()
 
 #define NODE_BARRIER_SYNC(_node_id_)\
 {\
-    while(privateBarrierCount != barrierCount[_node_id_*CL_pad])\
+    while(privateBarrierCount != RACE_LOAD_ACQUIRE(barrierCount[_node_id_*CL_pad]))\
     {\
         RACE_CPU_RELAX();\
         /*printf("tid=%d, parent = %d, privateBarrierCount = %d, barrierCount=%d\n", tid, parent, privateBarrierCount, barrierCount[_node_id_*CL_pad]);*/\
     }\
-    _Pragma("omp atomic")\
+    _Pragma("omp atomic seq_cst")\
         nodeBarrier[_node_id_*CL_pad]++;\
-    while(nodeBarrier[_node_id_*CL_pad] < (privateBarrierCount/*[_node_id_*CL_pad]*/*threadPerNode))\
+    while(RACE_LOAD_ACQUIRE(nodeBarrier[_node_id_*CL_pad]) < (privateBarrierCount/*[_node_id_*CL_pad]*/*threadPerNode))\
     {\
          /*printf("parent = %d, localtid = %d, tid = %d, Waiting to sync in node = %d, nodeBarrier (lhs) = %d, barrierCount = %d, threadPerNode = %d\n", parent, localTid, tid, _node_id_, nodeBarrier[_node_id_*CL_pad], barrierCount[_node_id_*CL_pad], threadPerNode);*/\
         RACE_CPU_RELAX();\
@@ -564,7 +564,7 @@ void FuncManager::NUMAInitPower()
     {\
         if((_level_ >= 0) && (_pow_ <= totPower-1))\
         {\
-            _Pragma("omp atomic")\
+            _Pragma("omp atomic seq_cst")\
             lockTableCtr[parent][_level_*totPower+_pow_]++;\
         }\
     }\
@@ -576,7 +576,7 @@ void FuncManager::NUMAInitPower()
 {\
     if(((activethreads>1) && (_pow_ != 0)) && (_level_!=(endLevel-1)))\
     {\
-        while(lockTableCtr[parent][_level_*totPower+_pow_] != unlockCtr->at(_level_+1))\
+        while(RACE_LOAD_ACQUIRE(lockTableCtr[parent][_level_*totPower+_pow_]) != unlockCtr->at(_level_+1))\
         {\
             RACE_CPU_RELAX();\
             printf("Parent = %d, Tid = %d, Waiting on %d, need to reach %d, pow = %d, level = %d\n", parent, tid, lockTableCtr[parent][_level_*totPower+_pow_], unlockCtr->at(_level_+1), _pow_, _level_);\
@@ -591,7 +591,7 @@ void FuncManager::NUMAInitPower()
 {\
     if(((activethreads>1) && (_pow_ != 0)) && (_level_!=(endLevel-1)))\
     {\
-        while(lockTableCtr[parent][_level_*totPower+_pow_] != unlockCtr->at(_level_+1))\
+        while(RACE_LOAD_ACQUIRE(lockTableCtr[parent][_level_*totPower+_pow_]) != unlockCtr->at(_level_+1))\
         {\
             RACE_CPU_RELAX();\
         }\
@@ -645,7 +645,7 @@ inline void FuncManager::powerCallGeneral(int startLevel, int endLevel, int boun
             if( (powLevel >= boundaryLeft) && (powLevel < boundaryRight) )
             {
                 //wait till powLevel is free; use ctr[powLevel] == threads*(pow)
-                while(lockCtr[parent][powLevel] < threadPerNode*pow)
+                while(RACE_LOAD_ACQUIRE(lockCtr[parent][powLevel]) < threadPerNode*pow)
                 {
                     RACE_CPU_RELAX();
 #ifdef RACE_DEBUG
@@ -813,7 +813,7 @@ inline void FuncManager::powerCallGeneral(int startLevel, int endLevel, int boun
                     printf("4. call tid = %d, [%d, %d], pow = %d, level = %d\n", omp_get_thread_num(), dangerRowStart, endRow_tid, pow, powLevel);
 #endif
                 }
-#pragma omp atomic //atomic is update by default
+#pragma omp atomic seq_cst //release: publishes the rows written before it
                 lockCtr[parent][powLevel] ++;
             } //trapezoidal-wave
         } //pow
@@ -839,7 +839,7 @@ inline void FuncManager::powerCallHopelessRightReminder(int leftmostLevel, const
             int curSubPow = static_cast<int>(p%subPower);
 
             int powLevel = curLevel-p;
-            while(lockCtr[parent][powLevel] < threadPerNode*p)
+            while(RACE_LOAD_ACQUIRE(lockCtr[parent][powLevel]) < threadPerNode*p)
             {
                 RACE_CPU_RELAX();
 #ifdef RACE_DEBUG
@@ -876,7 +876,7 @@ inline void FuncManager::powerCallHopelessRightReminder(int leftmostLevel, const
             {
                 UNLOCK((powLevel-1), (p+1));
             }
-#pragma omp atomic //atomic is update by default
+#pragma omp atomic seq_cst //release: publishes the rows written before it
             lockCtr[parent][powLevel] ++;
 
         }
@@ -910,7 +910,7 @@ inline void FuncManager::powerCallHopelessLeftReminder(int rightmostLevel, const
 
             int powLevel = curLevel+((totPower-1)-p);
 
-            while(lockCtr[parent][powLevel] < threadPerNode*p)
+            while(RACE_LOAD_ACQUIRE(lockCtr[parent][powLevel]) < threadPerNode*p)
             {
                 RACE_CPU_RELAX();
 #ifdef RACE_DEBUG
@@ -944,7 +944,7 @@ inline void FuncManager::powerCallHopelessLeftReminder(int rightmostLevel, const
             {
                 UNLOCK((powLevel-1), (p+1));
             }
-#pragma omp atomic //atomic is update by default
+#pragma omp atomic seq_cst //release: publishes the rows written before it
             lockCtr[parent][powLevel] ++;
 
         }

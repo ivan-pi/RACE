@@ -3,7 +3,9 @@
  *
  *      Filename:  cpu_relax.h
  *
- *      Description:  Portable spin-wait hint (x86 PAUSE, Arm YIELD)
+ *      Description:  Spin-wait helpers: a portable pause hint (x86 PAUSE,
+ *                    Arm YIELD) and acquire/release accesses for the
+ *                    counters that threads spin on
  *
  *      This file is part of RACE and is distributed under the same license.
  *
@@ -23,5 +25,13 @@
 #else
 #define RACE_CPU_RELAX() do { } while(0)
 #endif
+
+/* The lock counters are incremented with `omp atomic seq_cst` after a thread
+ * has written its rows and read with an acquire load before a thread reads
+ * them. Plain volatile reads and relaxed atomics (the OpenMP >= 5.0 default
+ * for `omp atomic`) are enough on x86, whose stores are seen in program
+ * order, but not on Arm or POWER. On x86 both macros compile to plain moves. */
+#define RACE_LOAD_ACQUIRE(_x_) __atomic_load_n(&(_x_), __ATOMIC_ACQUIRE)
+#define RACE_STORE_RELEASE(_x_, _v_) __atomic_store_n(&(_x_), (_v_), __ATOMIC_RELEASE)
 
 #endif
