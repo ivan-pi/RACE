@@ -1,6 +1,8 @@
 #include "kernels.h"
-#include <mkl.h>
 #include "config_eg.h"
+#ifdef RACE_HAVE_MKL
+#include <mkl.h>
+#endif
 
 #define SPMV_KERNEL_BODY()\
 {\
@@ -595,6 +597,7 @@ void plain_spmv_numa(NUMAmat *mat, densemat *x)
     DELETE_ARG();
 }
 
+#ifdef RACE_HAVE_MKL
 //MKL spmv
 void mkl_spmv(densemat* b, sparsemat* mat, densemat* x, bool symm)
 {
@@ -702,6 +705,7 @@ void mkl_ie_free(sparse_matrix_t* A)
 {
     delete A;
 }
+#endif // RACE_HAVE_MKL
 
 inline void MAT_SPMV_KERNEL_only_highest(int start, int end, int pow, int numa_domain, void* args)
 {

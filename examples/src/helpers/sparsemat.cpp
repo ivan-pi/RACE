@@ -5,7 +5,9 @@
 #include <vector>
 #include <sys/mman.h>
 #include "config_eg.h"
+#ifdef RACE_HAVE_MKL
 #include <mkl.h>
+#endif
 #ifdef RACE_USE_SPMP
     #include "SpMP/CSR.hpp"
     #include "SpMP/reordering/BFSBipartite.hpp"
@@ -280,6 +282,7 @@ bool sparsemat::readFile(char* filename)
 
 bool sparsemat::convertToBCSR(int b_r)
 {
+#ifdef RACE_HAVE_MKL
     if(rcmPerm)
     {
         permute(rcmPerm, rcmInvPerm);
@@ -401,6 +404,11 @@ bool sparsemat::convertToBCSR(int b_r)
         //doRCM();
     }
     return success_flag;
+#else
+    (void) b_r;
+    printf("convertToBCSR needs MKL (RACE examples built without MKL)\n");
+    return false;
+#endif
 }
 
 bool sparsemat::isAnyDiagZero()

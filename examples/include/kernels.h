@@ -4,7 +4,10 @@
 #include "sparsemat.h"
 #include "densemat.h"
 #include <complex>
+#include "config_eg.h"
+#ifdef RACE_HAVE_MKL
 #include <mkl.h>
+#endif
 
 struct kernelArg
 {
@@ -44,12 +47,14 @@ void plain_spmv_only_highest(sparsemat* mat, densemat* x, int power);
 void plain_spmv_numa(NUMAmat* mat, densemat* x);
 
 
+#ifdef RACE_HAVE_MKL
 void mkl_spmv(densemat* b, sparsemat* mat, densemat* x, bool symm=false);
 void mkl_spmv(sparsemat* mat, densemat* x, bool symm=false);
 sparse_matrix_t* mkl_ie_setup(sparsemat* mat, int niter, bool symm=false);
 void mkl_ie_spmv(densemat* b, sparse_matrix_t* mat, densemat* x, bool symm=false);
 void mkl_ie_spmv(sparse_matrix_t* mat, densemat* x, bool symm=false);
 void mkl_ie_free(sparse_matrix_t* A);
+#endif
 void matPower(sparsemat* A, int power, densemat *x);
 void matPower_only_highest(sparsemat* A, int power, densemat *x);
 void matPowerNuma(NUMAmat* A, int power, densemat *x);
