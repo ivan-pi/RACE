@@ -7,8 +7,7 @@
 #define SPMV_KERNEL_BODY()\
 {\
     double tmp = 0;\
-_Pragma("nounroll")\
-_Pragma("simd vectorlength(VECTOR_LENGTH) reduction(+:tmp)")\
+_Pragma("omp simd simdlen(VECTOR_LENGTH) reduction(+:tmp)")\
     for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)\
     {\
         tmp += mat->val[idx]*x->val[mat->col[idx]];\
@@ -96,8 +95,10 @@ void plain_spmv(densemat* b, sparsemat* mat, densemat* x)
         for(int row=0; row<mat->nrows; ++row)
         {
             double tmp = 0;
+#if defined(__INTEL_COMPILER)
 #pragma nounroll
-#pragma simd vectorlength(VECTOR_LENGTH) reduction(+:tmp)
+#endif
+#pragma omp simd simdlen(VECTOR_LENGTH) reduction(+:tmp)
             for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)
             {
                 tmp += mat->val[idx]*x->val[mat->col[idx]];
@@ -109,7 +110,7 @@ void plain_spmv(densemat* b, sparsemat* mat, densemat* x)
 #define SPMTV_KERNEL_BODY()\
 {\
     double x_row = x->val[row];\
-    _Pragma("simd vectorlength(VECTOR_LENGTH)")\
+    _Pragma("omp simd simdlen(VECTOR_LENGTH)")\
     for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)\
     {\
         b->val[mat->col[idx]] += mat->val[idx]*x_row;\
@@ -175,10 +176,9 @@ void spmtv(densemat* b, sparsemat* mat, densemat* x)
 
 #define GS_KERNEL_BODY()\
 {\
-    double x_row = x->val[row];\
     int diag_idx = mat->rowPtr[row];\
     double tmp=b->val[row];\
-_Pragma("simd vectorlength(VECTOR_LENGTH) reduction(+:tmp)")\
+_Pragma("omp simd simdlen(VECTOR_LENGTH) reduction(+:tmp)")\
     for(int idx=mat->rowPtr[row]+1; idx<mat->rowPtr[row+1]; ++idx)\
     {\
         tmp += (-mat->val[idx])*x->val[mat->col[idx]];\
@@ -302,7 +302,7 @@ void gs(densemat* b, sparsemat* mat, densemat* x, bool rev)
         rowNorm += mval*mval;\
     }\
     scale /= rowNorm; /*omega considered 1*/\
-_Pragma("simd vectorlength(VECTOR_LENGTH)")\
+_Pragma("omp simd simdlen(VECTOR_LENGTH)")\
     for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)\
     {\
         x->val[mat->col[idx]] = x->val[mat->col[idx]] - scale*mat->val[idx];\
@@ -419,7 +419,7 @@ void kacz(densemat* b, sparsemat* mat, densemat* x, bool rev)
     double x_row = x->val[row];\
     b->val[row] += mat->val_symm[mat->rowPtr_symm[row]]*x_row;\
     double temp = 0;\
-_Pragma("simd reduction(+:temp)") /*Not doiing here for vector length because nnzr can be very small, lat compiler decide*/\
+_Pragma("omp simd reduction(+:temp)") /*Not doiing here for vector length because nnzr can be very small, lat compiler decide*/\
     for(int idx=mat->rowPtr_symm[row]+1; idx<mat->rowPtr_symm[row+1]; ++idx)\
     {\
         double mval = mat->val_symm[idx];\
@@ -490,7 +490,6 @@ inline void PLAIN_SPMV_KERNEL(int start, int end, int pow, void* args)
 {
     DECODE_FROM_VOID(args);
 
-    int parentId = omp_get_thread_num();
 //#pragma omp parallel
 //    {
         //int ctr = 0;
@@ -506,8 +505,10 @@ inline void PLAIN_SPMV_KERNEL(int start, int end, int pow, void* args)
             }*/
             double tmp = 0;
             const int offset = (pow-1)*mat->nrows;
+#if defined(__INTEL_COMPILER)
 #pragma nounroll
-#pragma simd vectorlength(VECTOR_LENGTH) reduction(+:tmp)
+#endif
+#pragma omp simd simdlen(VECTOR_LENGTH) reduction(+:tmp)
             for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)
             {
                 tmp += mat->val[idx]*x->val[offset+mat->col[idx]];
@@ -531,7 +532,6 @@ inline void PLAIN_SPMV_KERNEL_only_highest(int start, int end, int pow, void* ar
 {
     DECODE_FROM_VOID(args);
 
-    int parentId = omp_get_thread_num();
 
 //#pragma omp parallel
 //    {
@@ -548,8 +548,10 @@ inline void PLAIN_SPMV_KERNEL_only_highest(int start, int end, int pow, void* ar
             }*/
             double tmp = 0;
             const int offset = ((pow-1)%2)*mat->nrows;
+#if defined(__INTEL_COMPILER)
 #pragma nounroll
-#pragma simd vectorlength(VECTOR_LENGTH) reduction(+:tmp)
+#endif
+#pragma omp simd simdlen(VECTOR_LENGTH) reduction(+:tmp)
             for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)
             {
                 tmp += mat->val[idx]*x->val[offset+mat->col[idx]];
@@ -573,7 +575,6 @@ inline void PLAIN_SPMV_NUMA_KERNEL(int start, int end, int pow, void* args)
 {
     DECODE_FROM_VOID_NUMA(args);
 
-    int parentId = omp_get_thread_num();
 //#pragma omp parallel
 //    {
         //int ctr = 0;
@@ -591,8 +592,10 @@ inline void PLAIN_SPMV_NUMA_KERNEL(int start, int end, int pow, void* args)
             const int col_offset = (pow-1)*nrows;
 
             double tmp = 0;
+#if defined(__INTEL_COMPILER)
 #pragma nounroll
-#pragma simd vectorlength(VECTOR_LENGTH) reduction(+:tmp)
+#endif
+#pragma omp simd simdlen(VECTOR_LENGTH) reduction(+:tmp)
             for(int idx=mat->rowPtr[numa_domain][row]; idx<mat->rowPtr[numa_domain][row+1]; ++idx)
             {
                 tmp += mat->val[numa_domain][idx]*x->val[col_offset+mat->col[numa_domain][idx]];
@@ -722,8 +725,8 @@ void mkl_ie_free(sparse_matrix_t* A)
 inline void MAT_SPMV_KERNEL_only_highest(int start, int end, int pow, int numa_domain, void* args)
 {
     DECODE_FROM_VOID(args);
+    (void)numa_domain;
 
-    int parentId = omp_get_thread_num();
 //#pragma omp parallel
 //    {
         //int ctr = 0;
@@ -738,8 +741,10 @@ inline void MAT_SPMV_KERNEL_only_highest(int start, int end, int pow, int numa_d
             }*/
             double tmp = 0;
             const int offset = ((pow-1)%2)*mat->nrows;
+#if defined(__INTEL_COMPILER)
 #pragma nounroll
-#pragma simd vectorlength(VECTOR_LENGTH) reduction(+:tmp)
+#endif
+#pragma omp simd simdlen(VECTOR_LENGTH) reduction(+:tmp)
             for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)
             {
                 tmp += mat->val[idx]*x->val[offset+mat->col[idx]];
@@ -765,8 +770,8 @@ void matPower_only_highest(sparsemat *A, int power, densemat *x)
 inline void MAT_SPMV_KERNEL(int start, int end, int pow, int numa_domain, void* args)
 {
     DECODE_FROM_VOID(args);
+    (void)numa_domain;
 
-    int parentId = omp_get_thread_num();
 //#pragma omp parallel
 //    {
         //int ctr = 0;
@@ -781,8 +786,10 @@ inline void MAT_SPMV_KERNEL(int start, int end, int pow, int numa_domain, void* 
             }*/
             double tmp = 0;
             const int offset = (pow-1)*mat->nrows;
+#if defined(__INTEL_COMPILER)
 #pragma nounroll
-#pragma simd vectorlength(VECTOR_LENGTH) reduction(+:tmp)
+#endif
+#pragma omp simd simdlen(VECTOR_LENGTH) reduction(+:tmp)
             for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)
             {
                 tmp += mat->val[idx]*x->val[offset+mat->col[idx]];
@@ -824,8 +831,10 @@ inline void MAT_SPMV_NUMA_KERNEL(int start, int end, int pow, int numa_domain, v
             int nrows = mat->mat->nrows;
             const int col_offset = (pow-1)*nrows;
             const int row_offset = mat->splitRows[numa_domain];
+#if defined(__INTEL_COMPILER)
 #pragma nounroll
-#pragma simd vectorlength(VECTOR_LENGTH) reduction(+:tmp)
+#endif
+#pragma omp simd simdlen(VECTOR_LENGTH) reduction(+:tmp)
             for(int idx=mat->rowPtr[numa_domain][row]; idx<mat->rowPtr[numa_domain][row+1]; ++idx)
             {
                 tmp += mat->val[numa_domain][idx]*x->val[col_offset+mat->col[numa_domain][idx]];
@@ -851,8 +860,8 @@ void matPowerNuma(NUMAmat *A, int power, densemat *x)
 inline void MAT_SPMV_KERNEL_BCSR_2x2(int start, int end, int pow, int numa_domain, void* args)
 {
     DECODE_FROM_VOID(args);
+    (void)numa_domain;
 
-    int parentId = omp_get_thread_num();
     //int ctr = 0;
     for(int row=start; row<end; ++row)
     {
@@ -868,10 +877,12 @@ inline void MAT_SPMV_KERNEL_BCSR_2x2(int start, int end, int pow, int numa_domai
         tmp[1] = 0;
         const int offset = (pow-1)*mat->nrows*2;
 //#pragma nounroll
-#pragma simd vectorlength(VECTOR_LENGTH)
+#pragma omp simd simdlen(VECTOR_LENGTH)
         for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)
         {
+#if defined(__INTEL_COMPILER)
 #pragma unroll_and_jam(4)
+#endif
             for(int b_x=0; b_x<2; ++b_x)
             {
                 for(int b_y=0; b_y<2; ++b_y)

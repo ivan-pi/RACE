@@ -19,7 +19,7 @@ inline void KACZ_KERNEL_fission(int start, int end, void* args)
         }
         scale /= rowNorm; //omega considered 1
 
-#pragma simd
+#pragma omp simd
         for(int idx=mat->rowPtr[row]; idx<mat->rowPtr[row+1]; ++idx)
         {
             x->val[mat->col[idx]] += scale*mat->val[idx];

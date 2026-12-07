@@ -1,5 +1,6 @@
 
 #include <stdio.h>
+#include <string.h>
 #include <omp.h>
 #include "mmio.h"
 #include "time.h"
@@ -38,7 +39,7 @@ void capitalize(char* beg)
     STOP_TIMER(kernel);\
     time = GET_TIMER(kernel);\
     char* capsKernel;\
-    asprintf(&capsKernel, "%s", #kernel);\
+    capsKernel = strdup(#kernel);\
     capitalize(capsKernel);\
     printf("%10s : %8.4f GFlop/s ; Time = %8.5f s\n", capsKernel, flopPerNnz*nnz_update/(time), time);\
     free(capsKernel);\
@@ -61,6 +62,10 @@ int findMetricId(int group_id, std::string toFind)
     }
 
     return dataVol_metric_id;
+#else
+    (void)group_id;
+    (void)toFind;
+    return -1;
 #endif
 }
 
@@ -110,7 +115,6 @@ int main(const int argc, char * argv[])
 #ifdef LIKWID_PERFMON
     LIKWID_MARKER_INIT;
 #endif
-    int err;
     parser param;
     if(!param.parse_arg(argc, argv))
     {
@@ -205,7 +209,6 @@ int main(const int argc, char * argv[])
             INFO_PRINT("Nrows = %d, NNZ = %d, NNZR = %f\n", mat->nrows, mat->nnz, mat->nnz/((double)mat->nrows));
 
 
-            densemat *x, *xExact;
 
             //x stores value in the form
             //   x[0],   x[1], ....,   x[nrows-1]

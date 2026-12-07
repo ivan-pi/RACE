@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <omp.h>
 #include "mmio.h"
 #include "time.h"
@@ -27,7 +28,7 @@ void capitalize(char* beg)
 #define PERF_RUN(kernel, flopPerNnz, ...)\
 {\
     char* capsKernel;\
-    asprintf(&capsKernel, "%s", #kernel);\
+    capsKernel = strdup(#kernel);\
     capitalize(capsKernel);\
     /*_Pragma("omp parallel")\
       {\
@@ -88,7 +89,7 @@ void capitalize(char* beg)
     }\
     std::vector<double> time_quantiles = Quantile(time, {0, 0.25, 0.5, 0.75, 1});\
     char* capsKernel;\
-    asprintf(&capsKernel, "%s", #kernel);\
+    capsKernel = strdup(#kernel);\
     capitalize(capsKernel);\
     /*printf("Obtained Perf of %s : %8.4f GFlop/s ; Time = %8.5f s\n", capsKernel, flopPerNnz*nnz_update/(time), time);*/\
     printf("Obtained Perf of %s : ", capsKernel);\
@@ -107,7 +108,6 @@ int main(const int argc, char * argv[])
     LIKWID_MARKER_INIT;
 #endif
 
-    int err;
     parser param;
     if(!param.parse_arg(argc, argv))
     {
