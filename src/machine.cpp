@@ -23,6 +23,23 @@
 
 #include "machine.h"
 #include <algorithm>
+#include <atomic>
+
+// hwloc cannot bind threads on some platforms (macOS has no thread-affinity
+// API). Binding failures are not fatal, so report them once instead of once
+// per thread and call.
+static void warnBindFailedOnce(const char *who)
+{
+    static std::atomic<bool> warned(false);
+    if(!warned.exchange(true))
+    {
+#ifdef __APPLE__
+        WARNING_PRINT("%s: thread binding is not supported on macOS; threads are not pinned (further binding warnings suppressed)", who);
+#else
+        WARNING_PRINT("%s: thread binding could not be performed (further binding warnings suppressed)", who);
+#endif
+    }
+}
 
 Machine::Machine(int SMT_):SMT(SMT_)
 {
@@ -128,7 +145,7 @@ void Machine::resetMaster()
     int err = hwloc_set_cpubind(topology, master_affinity, HWLOC_CPUBIND_THREAD);
     if(err == -1)
     {
-        ERROR_PRINT("Master: thread binding could not be performed");
+        warnBindFailedOnce("Master");
     }
 }
 
@@ -149,9 +166,9 @@ RACE_error Machine::pinThread(int logicalPUid, int logicalNodeid)
     int err = hwloc_set_cpubind(topology, bindCPU, HWLOC_CPUBIND_THREAD);
     hwloc_bitmap_free(bindCPU);
 
-   if(err == -1)
+    if(err == -1)
     {
-        ERROR_PRINT("Thread binding could not be performed");
+        warnBindFailedOnce("pinThread");
         ret = RACE_ERR_HWLOC;
     }
 
