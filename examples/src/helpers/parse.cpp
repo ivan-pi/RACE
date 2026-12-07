@@ -14,7 +14,7 @@ my_option::my_option()
 {
 }
 
-parser::parser():mat_file(NULL), iter(-1), cores(1), smt(1), cache_size(2), pin(FILL), validate(false), tol(1e-4), convTol(1e-16), RCM_flag(false), colorType("RACE"), convFile(NULL), prgname("a.out"), numOptions(13)
+parser::parser():mat_file(NULL), iter(-1), cores(1), smt(1), nodes(1), cache_size(2), pin(FILL), validate(false), tol(1e-4), convTol(1e-16), RCM_flag(false), colorType("RACE"), convFile(NULL), prgname("a.out"), numOptions(13)
 {
     long_options = new my_option[numOptions+1];
 
