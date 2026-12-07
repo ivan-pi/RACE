@@ -25,6 +25,7 @@
 #define RACE_SPIN_BARRIER
 
 #include "utility.h"
+#include <stdint.h>
 #include <algorithm>
 #include <sys/time.h>
 
@@ -53,16 +54,16 @@ inline void spin_cond_signal(spin_cond_t *obj)
 #ifdef DEBUG_SPIN
     timeval signal_time;
     gettimeofday(&signal_time, NULL);
-    printf("%u cpu = %d signalled at %f, signal value = %u\n",(unsigned) pthread_self(), sched_getcpu(), signal_time.tv_sec+signal_time.tv_usec*1e-6, obj->spinner);
+    printf("%lu cpu = %d signalled at %f, signal value = %u\n",(unsigned long)(uintptr_t)pthread_self(), sched_getcpu(), signal_time.tv_sec+signal_time.tv_usec*1e-6, obj->spinner);
 #endif
     /*    __sync_synchronize();//fetch_and_add(&(obj->spinner),0);
     //reset only if partner/s is still waiting
-    printf("%u spinner value = %u\n",(unsigned)pthread_self(), (unsigned)obj->spinner);
+    printf("%lu spinner value = %u\n",(unsigned long)(uintptr_t)pthread_self(), (unsigned)obj->spinner);
     if(obj->spinner != 1)
     {
         timeval signal_time;
         gettimeofday(&signal_time, NULL);
-        printf("%u really signalled at %f, pre-signal value = %u\n",(unsigned) pthread_self(), signal_time.tv_sec+signal_time.tv_usec*1e-6, obj->spinner);
+        printf("%lu really signalled at %f, pre-signal value = %u\n",(unsigned long)(uintptr_t)pthread_self(), signal_time.tv_sec+signal_time.tv_usec*1e-6, obj->spinner);
         obj->spinner = 0;
     }*/
 }
@@ -74,7 +75,7 @@ inline void spin_cond_wait(spin_cond_t *obj)
 //	{
 
 #ifdef DEBUG_SPIN
-    printf("%u cpu=%d started spinning\n", (unsigned) pthread_self(), sched_getcpu());
+    printf("%lu cpu=%d started spinning\n", (unsigned long)(uintptr_t)pthread_self(), sched_getcpu());
 #endif
     while(__sync_fetch_and_add(&(obj->spinner), 1))
     {
@@ -83,7 +84,7 @@ inline void spin_cond_wait(spin_cond_t *obj)
         if(obj->spinner > obj->ctrLimit)
         {
 #ifdef DEBUG_SPIN
-            printf("%u cpu=%d broke from loop\n", (unsigned) pthread_self(), sched_getcpu());
+            printf("%lu cpu=%d broke from loop\n", (unsigned long)(uintptr_t)pthread_self(), sched_getcpu());
 #endif
             //increase counter if it breaks
             break;
@@ -91,14 +92,14 @@ inline void spin_cond_wait(spin_cond_t *obj)
     }
 //}
 #ifdef DEBUG_SPIN
-    printf("%u cpu=%d stopped spinning\n", (unsigned) pthread_self(), sched_getcpu());
+    printf("%lu cpu=%d stopped spinning\n", (unsigned long)(uintptr_t)pthread_self(), sched_getcpu());
 #endif
 
 
 #ifdef DEBUG_SPIN
     timeval signal_time;
     gettimeofday(&signal_time, NULL);
-    printf("%u cpu=%d recieved at %f\n",(unsigned) pthread_self(), sched_getcpu(), signal_time.tv_sec+signal_time.tv_usec*1e-6);
+    printf("%lu cpu=%d recieved at %f\n",(unsigned long)(uintptr_t)pthread_self(), sched_getcpu(), signal_time.tv_sec+signal_time.tv_usec*1e-6);
 #endif
 }
 

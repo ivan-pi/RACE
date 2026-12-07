@@ -28,6 +28,7 @@
 #include "timing.h"
 #include "test.h"
 #include <unistd.h>
+#include <stdint.h>
 
 #define DEFAULT_RACE_BLOCKCTR 200
 
@@ -119,7 +120,7 @@ void thread<arg_t>::addJob(std::function<void(arg_t)> function_, arg_t arg_, tea
 
     if(jobPresent && !master)
     {
-        ERROR_PRINT("thread = %d(%u), Previous job incomplete", gid, (unsigned)pthread_self());
+        ERROR_PRINT("thread = %d(%lu), Previous job incomplete", gid, (unsigned long)(uintptr_t)pthread_self());
     }
     else
     {
@@ -301,14 +302,14 @@ void team<arg_t>::barrier()
 {
     //current master does his job
 #if DEBUG
-    printf("master: tid = %u doing job\n",(unsigned) (pthread_self()));
+    printf("master: tid = %lu doing job\n",(unsigned long)(uintptr_t)(pthread_self()));
 #endif
 
     taskForce[0]->myJob.function(taskForce[0]->myJob.arg);
     taskForce[0]->jobPresent = 0;//false;
 
 #if DEBUG
-    printf("master: tid = %u finished job\n",(unsigned) (pthread_self()));
+    printf("master: tid = %lu finished job\n",(unsigned long)(uintptr_t)(pthread_self()));
 #endif
 
     /*timeval start, end;
@@ -329,7 +330,7 @@ void team<arg_t>::barrier()
       barrierTime = endTime - startTime;*/
 
 #if DEBUG
-    printf("master: tid = %u barrier done\n",(unsigned) (pthread_self()));
+    printf("master: tid = %lu barrier done\n",(unsigned long)(uintptr_t)(pthread_self()));
 #endif
 
 
