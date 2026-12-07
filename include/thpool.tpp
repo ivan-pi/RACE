@@ -27,7 +27,6 @@
 #include <sys/time.h>
 #include "timing.h"
 #include "test.h"
-#include<malloc.h>
 #include <unistd.h>
 
 #define DEFAULT_RACE_BLOCKCTR 200

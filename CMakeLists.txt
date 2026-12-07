@@ -71,6 +71,7 @@ set (HEADERS
     include/spin_cond.h
     include/signal.h
     include/macros.h
+    include/cpu_relax.h
     include/simdify.h
     include/sell_c_sigmize.h
     include/matrixPower.h
@@ -134,9 +135,14 @@ if (PKGCONFIG_FOUND AND NOT HWLOC_INCLUDE_DIR)
     find_library(LIBHWLOC hwloc)
 endif()
 
-# find hwloc.h in default header locations
+# find hwloc.h in default header locations; HWLOC_ROOT (environment) and the
+# Homebrew prefixes are searched too, because GCC from Homebrew does not look
+# in /opt/homebrew or /usr/local by itself
 if (NOT HWLOC_INCLUDE_DIR)
-    find_path(HWLOC_INCLUDE_DIR hwloc.h)
+    find_path(HWLOC_INCLUDE_DIR hwloc.h
+        HINTS ENV HWLOC_ROOT
+        PATHS /opt/homebrew/opt/hwloc /usr/local/opt/hwloc
+        PATH_SUFFIXES include)
 endif()
 
 #set(GITHUB_GIT_URL "github.com" CACHE STRING "The github GIT URL. This has to be changed in certain situations if located behind a firewall.")
@@ -157,7 +163,7 @@ if (NOT HWLOC_INCLUDE_DIR)
         )
     set(BUILTIN_HWLOC 1)
     set(HWLOC_INCLUDE_DIR "${PROJECT_BINARY_DIR}/hwloc-inst/include")
-    set(LIBHWLOC "${PROJECT_BINARY_DIR}/hwloc-inst/lib/libhwloc.so")
+    set(LIBHWLOC "${PROJECT_BINARY_DIR}/hwloc-inst/lib/libhwloc${CMAKE_SHARED_LIBRARY_SUFFIX}")
     #set(LIBHWLOC "${PROJECT_BINARY_DIR}/hwloc-inst/lib64/libhwloc.so")
 endif()
 
@@ -165,6 +171,10 @@ if (NOT LIBHWLOC)
     get_filename_component(HWLOC_LIBDIR ${HWLOC_INCLUDE_DIR}/../lib REALPATH)
     find_library(LIBHWLOC hwloc HINTS ${HWLOC_LIBDIR})
 endif()
+if (NOT LIBHWLOC)
+    message(FATAL_ERROR "Found hwloc.h in ${HWLOC_INCLUDE_DIR} but not the hwloc library. Set LIBHWLOC to its full path.")
+endif()
+message(STATUS "hwloc: ${HWLOC_INCLUDE_DIR}, ${LIBHWLOC}")
 
 set(HWLOC_LIBRARIES ${LIBHWLOC})
 
@@ -265,9 +275,13 @@ set(RACE_LIB_PATH ${CMAKE_INSTALL_PREFIX}/lib/RACE)
 #    file(WRITE ${PROJECT_BINARY_DIR}/RACE_LFlags.sh "#!/bin/bash\n echo \"${RACE_LIB_PATH}/libRACE.a -L ${HWLOC_LIB_PATH} -Wl,-rpath ${HWLOC_LIB_PATH} -l hwloc\"")
 #endif()
 
+# Link libRACE against hwloc and put hwloc.h on the include path in every
+# case, not only for the downloaded hwloc: on macOS a shared library may not
+# leave hwloc's symbols undefined, and Homebrew's hwloc.h is not on GCC's
+# default include path
+target_link_libraries(RACE "${LIBHWLOC}")
+include_directories(SYSTEM "${HWLOC_INCLUDE_DIR}")
 if(BUILTIN_HWLOC)
-    target_link_libraries(RACE "${LIBHWLOC}")
-    include_directories(SYSTEM "${HWLOC_INCLUDE_DIR}")
     add_dependencies(RACE hwloc)
 endif()
 
@@ -308,7 +322,17 @@ set(VECTOR_LENGTH ${RACE_VECTOR_LENGTH})
 message(STATUS "Kernel SIMD width (VECTOR_LENGTH): ${VECTOR_LENGTH}")
 
 
-set(PERF_TEST_USE_SPMP 1 CACHE BOOL "Use RCM by SpMP for matrix preprocessing")
+# SpMP (RCM reordering for the perf tests) uses x86 intrinsics, __rdtsc and
+# <malloc.h>, so it builds only on x86 Linux; it is off by default elsewhere
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64|i[3-6]86)$" AND NOT APPLE)
+    set(_race_default_spmp 1)
+else()
+    set(_race_default_spmp 0)
+endif()
+set(PERF_TEST_USE_SPMP ${_race_default_spmp} CACHE BOOL "Use RCM by SpMP for matrix preprocessing (x86 Linux only)")
+if(NOT PERF_TEST_USE_SPMP)
+    message(STATUS "SpMP not used: the perf tests cannot apply RCM reordering")
+endif()
 if (PERF_TEST_USE_SPMP)
     if ("${CMAKE_CXX_COMPILER_ID}" STREQUAL "Clang" OR "${CMAKE_CXX_COMPILER_ID}" STREQUAL "GNU" OR "${CMAKE_CXX_COMPILER_ID}" STREQUAL "Intel")
         set(RACE_HAVE_SPMP 1)
@@ -373,8 +397,8 @@ if(BUILTIN_HWLOC)
     add_dependencies(coloring hwloc)
     add_dependencies(mtxPower hwloc)
 else()
-    target_link_libraries(coloring "${EXT_LIBRARIES}" RACE hwloc)
-    target_link_libraries(mtxPower "${EXT_LIBRARIES}" RACE hwloc)
+    target_link_libraries(coloring "${EXT_LIBRARIES}" RACE "${LIBHWLOC}")
+    target_link_libraries(mtxPower "${EXT_LIBRARIES}" RACE "${LIBHWLOC}")
 endif()
 
 add_dependencies(coloring RACE)

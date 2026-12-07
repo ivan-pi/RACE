@@ -28,7 +28,7 @@
 #include <typeinfo>
 #include "machine.h"
 #include "macros.h"
-#include <emmintrin.h>
+#include "cpu_relax.h"
 #include <cmath>
 
 #define POWER_WITH_FLUSH_LOCK
@@ -442,7 +442,7 @@ void FuncManager::powerRun()
 {\
     while(privateBarrierCount != barrierCount[_node_id_*CL_pad])\
     {\
-        _mm_pause();\
+        RACE_CPU_RELAX();\
         /*printf("tid=%d, parent = %d, privateBarrierCount = %d, barrierCount=%d\n", tid, parent, privateBarrierCount, barrierCount[_node_id_*CL_pad]);*/\
     }\
     _Pragma("omp atomic")\
@@ -450,7 +450,7 @@ void FuncManager::powerRun()
     while(nodeBarrier[_node_id_*CL_pad] < (privateBarrierCount/*[_node_id_*CL_pad]*/*threadPerNode))\
     {\
          /*printf("parent = %d, localtid = %d, tid = %d, Waiting to sync in node = %d, nodeBarrier (lhs) = %d, barrierCount = %d, threadPerNode = %d\n", parent, localTid, tid, _node_id_, nodeBarrier[_node_id_*CL_pad], barrierCount[_node_id_*CL_pad], threadPerNode);*/\
-        _mm_pause();\
+        RACE_CPU_RELAX();\
     }\
     /*printf("@@@@@ tid=%d I lefttttt @@@@\n", tid);*/\
 }
@@ -578,7 +578,7 @@ void FuncManager::NUMAInitPower()
     {\
         while(lockTableCtr[parent][_level_*totPower+_pow_] != unlockCtr->at(_level_+1))\
         {\
-            _mm_pause();\
+            RACE_CPU_RELAX();\
             printf("Parent = %d, Tid = %d, Waiting on %d, need to reach %d, pow = %d, level = %d\n", parent, tid, lockTableCtr[parent][_level_*totPower+_pow_], unlockCtr->at(_level_+1), _pow_, _level_);\
             /*printf("Tid = %d, Waiting on %d, need to reach %d, pow = %d, level = %d, startRow_tid = %d, unlock = %d, danger = %d, endRow_tid = %d\n", tid, lockTableCtr[parent][_level_*totPower+_pow_], unlockCtr->at(_level_), _pow_, _level_, startRow_tid, currUnlockRow, dangerRowStart, endRow_tid);*/\
         }\
@@ -593,7 +593,7 @@ void FuncManager::NUMAInitPower()
     {\
         while(lockTableCtr[parent][_level_*totPower+_pow_] != unlockCtr->at(_level_+1))\
         {\
-            _mm_pause();\
+            RACE_CPU_RELAX();\
         }\
     }\
 }\
@@ -647,7 +647,7 @@ inline void FuncManager::powerCallGeneral(int startLevel, int endLevel, int boun
                 //wait till powLevel is free; use ctr[powLevel] == threads*(pow)
                 while(lockCtr[parent][powLevel] < threadPerNode*pow)
                 {
-                    _mm_pause();
+                    RACE_CPU_RELAX();
 #ifdef RACE_DEBUG
                     printf("lock ctr = %d, parent = %d, pow = %d, level = %d\n", lockCtr[parent][powLevel], parent, pow, powLevel);
 #endif
@@ -841,7 +841,7 @@ inline void FuncManager::powerCallHopelessRightReminder(int leftmostLevel, const
             int powLevel = curLevel-p;
             while(lockCtr[parent][powLevel] < threadPerNode*p)
             {
-                _mm_pause();
+                RACE_CPU_RELAX();
 #ifdef RACE_DEBUG
                 printf("Right reminder: lock ctr = %d, parent = %d, pow = %d, level = %d\n", lockCtr[parent][powLevel], parent, p, powLevel);
 #endif
@@ -912,7 +912,7 @@ inline void FuncManager::powerCallHopelessLeftReminder(int rightmostLevel, const
 
             while(lockCtr[parent][powLevel] < threadPerNode*p)
             {
-                _mm_pause();
+                RACE_CPU_RELAX();
 #ifdef RACE_DEBUG
                 printf("Left reminder: lock ctr = %d, parent = %d, pow = %d, level = %d, startPow = %d, rightmostLevel = %d\n", lockCtr[parent][powLevel], parent, p, powLevel, startPow, rightmostLevel);
 #endif
