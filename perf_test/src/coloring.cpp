@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <string.h>
 #include <omp.h>
 #include "mmio.h"
 #include "time.h"
@@ -35,7 +36,7 @@ inline void capitalize(char* beg)
     STOP_TIMER(kernel);\
     time = GET_TIMER(kernel);\
     char* capsKernel;\
-    asprintf(&capsKernel, "%s", #kernel);\
+    capsKernel = strdup(#kernel);\
     capitalize(capsKernel);\
     printf("%10s = %8.4f GFlop/s ; Time = %8.5f s\n", capsKernel, flopPerNnz*nnz_update/(time), time);\
     free(capsKernel);\
