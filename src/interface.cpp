@@ -356,6 +356,61 @@ void RACE::Interface::getPerm(int **perm_, int *len_)
     (*len_) = nrow;
 }
 
+int RACE::Interface::getPowerTreeSize()
+{
+    if((distance != RACE::POWER) || (powerCalculator == NULL))
+    {
+        return 0;
+    }
+    return static_cast<int>(powerCalculator->tree.size());
+}
+
+RACE_error RACE::Interface::getPowerLevelPtr(int node, int **levelPtr_, int *len_, int *stage_, int *parent_, int *rowStart_, int *rowEnd_)
+{
+    if((distance != RACE::POWER) || (powerCalculator == NULL))
+    {
+        ERROR_PRINT("getPowerLevelPtr: only available in RACE::POWER mode after RACEColor()");
+        return RACE_ERR_INCOMPATIBILITY;
+    }
+    if((node < 0) || (node >= static_cast<int>(powerCalculator->tree.size())))
+    {
+        ERROR_PRINT("getPowerLevelPtr: node %d out of range [0, %d)", node, static_cast<int>(powerCalculator->tree.size()));
+        return RACE_ERR_INVALID_ARG;
+    }
+    if((levelPtr_ == NULL) || (len_ == NULL))
+    {
+        return RACE_ERR_INVALID_ARG;
+    }
+
+    const MPLeaf &leaf = powerCalculator->tree[node];
+    const int len = static_cast<int>(leaf.lp.size());
+    int *lp = new int[len];
+    for(int i=0; i<len; ++i)
+    {
+        lp[i] = leaf.lp[i];
+    }
+    (*levelPtr_) = lp;
+    (*len_) = len;
+
+    if(stage_)
+    {
+        (*stage_) = leaf.stage;
+    }
+    if(parent_)
+    {
+        (*parent_) = leaf.parent;
+    }
+    if(rowStart_)
+    {
+        (*rowStart_) = leaf.range.lo;
+    }
+    if(rowEnd_)
+    {
+        (*rowEnd_) = leaf.range.hi;
+    }
+    return RACE_SUCCESS;
+}
+
 void RACE::Interface::getInvPerm(int **invPerm_, int *len_)
 {
 #if 0 //now included

@@ -134,6 +134,20 @@ class RACE::Interface{
         void getInvPerm(int **invPerm_, int *len_);
         int getNumThreads();
 
+        // Level structure of the matrix-power traversal (RACE::POWER only,
+        // valid after RACEColor()), e.g. for tracing or visualisation.
+        // The preprocessing builds a tree: node 0 covers all rows; nodes with
+        // stage > 0 are recursive refinements of level ranges that did not
+        // fit the cache ("hopeless" regions).
+        int getPowerTreeSize();
+        // For tree node `node`: the BFS level boundaries in the permuted row
+        // numbering returned by getPerm (level l holds rows
+        // [levelPtr[l], levelPtr[l+1]), so len = number of levels + 1),
+        // plus optionally the node's recursion stage, its parent (-1 for the
+        // root) and its row range [rowStart, rowEnd). The caller owns
+        // *levelPtr_ and frees it with delete[].
+        RACE_error getPowerLevelPtr(int node, int **levelPtr_, int *len_, int *stage_=NULL, int *parent_=NULL, int *rowStart_=NULL, int *rowEnd_=NULL);
+
         // MPI additions, potentially needed for future work
         void passGlobalRows(int globalStartRow, int globalEndRow);
         void compressColIdx();
