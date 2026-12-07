@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include <omp.h>
+#include <RACE/omp_compat.h>
 #include "mmio.h"
 #include "time.h"
 
@@ -65,7 +66,7 @@ int main(const int argc, char * argv[])
         int threadPerNode = totalThreads/totalNodes;
         if((totalThreads%totalNodes) != 0)
         {
-#pragma omp master
+RACE_OMP_MASTER
             {
                 ERROR_PRINT("Total nodes not a multiple of number of threads");
             }
