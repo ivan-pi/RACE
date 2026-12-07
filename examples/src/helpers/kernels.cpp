@@ -194,8 +194,9 @@ inline void GS_KERNEL(int start, int end, void* args)
     {
         inc=-1;//so it works for reverse kernel
     }
-    for(int row=start; row!=end; row=row+inc)
+    for(int i_row=0; i_row<(end-start)*inc; ++i_row)
     {
+        int row=start+i_row*inc;
         GS_KERNEL_BODY();
     }
 }
@@ -240,20 +241,23 @@ void gs(densemat* b, sparsemat* mat, densemat* x, bool rev)
         int endColor=(!rev)?mat->ncolors:-1;
         int incColor=(!rev)?1:-1;
 
-        for(int color=startColor; color!=endColor; color=color+incColor)
+        for(int i_color=0; i_color<(endColor-startColor)*incColor; ++i_color)
         {
+            int color=startColor+i_color*incColor;
             int startPart=(!rev)?mat->colorPtr[color]:mat->colorPtr[color+1]-1;
             int endPart=(!rev)?mat->colorPtr[color+1]:mat->colorPtr[color]-1;
             int incPart=(!rev)?1:-1;
 
 #pragma omp parallel for schedule(static)
-            for(int part=startPart; part!=endPart; part=part+incPart)
+            for(int i_part=0; i_part<(endPart-startPart)*incPart; ++i_part)
             {
+                int part=startPart+i_part*incPart;
                 int startRow=(!rev)?mat->partPtr[part]:mat->partPtr[part+1]-1;
                 int endRow=(!rev)?mat->partPtr[part+1]:mat->partPtr[part]-1;
                 int incRow=(!rev)?1:-1;
-                for(int row=startRow; row!=endRow; row=row+incRow)
+                for(int i_row=0; i_row<(endRow-startRow)*incRow; ++i_row)
                 {
+                    int row=startRow+i_row*incRow;
                     GS_KERNEL_BODY();
                 }
             }
@@ -265,15 +269,17 @@ void gs(densemat* b, sparsemat* mat, densemat* x, bool rev)
         int endColor=(!rev)?mat->ncolors:-1;
         int incColor=(!rev)?1:-1;
 
-        for(int color=startColor; color!=endColor; color=color+incColor)
+        for(int i_color=0; i_color<(endColor-startColor)*incColor; ++i_color)
         {
+            int color=startColor+i_color*incColor;
             int startRow=(!rev)?mat->colorPtr[color]:mat->colorPtr[color+1]-1;
             int endRow=(!rev)?mat->colorPtr[color+1]:mat->colorPtr[color]-1;
             int incRow=(!rev)?1:-1;
 
 #pragma omp parallel for schedule(static)
-            for(int row=startRow; row!=endRow; row=row+incRow)
+            for(int i_row=0; i_row<(endRow-startRow)*incRow; ++i_row)
             {
+                int row=startRow+i_row*incRow;
                 GS_KERNEL_BODY();
             }
         }
@@ -311,8 +317,9 @@ inline void KACZ_KERNEL(int start, int end, void* args)
     {
         inc=-1;//so it works for reverse kernel
     }
-    for(int row=start; row!=end; row=row+inc)
+    for(int i_row=0; i_row<(end-start)*inc; ++i_row)
     {
+        int row=start+i_row*inc;
         KACZ_KERNEL_BODY();
     }
 }
@@ -358,20 +365,23 @@ void kacz(densemat* b, sparsemat* mat, densemat* x, bool rev)
         int endColor=(!rev)?mat->ncolors:-1;
         int incColor=(!rev)?1:-1;
 
-        for(int color=startColor; color!=endColor; color=color+incColor)
+        for(int i_color=0; i_color<(endColor-startColor)*incColor; ++i_color)
         {
+            int color=startColor+i_color*incColor;
             int startPart=(!rev)?mat->colorPtr[color]:mat->colorPtr[color+1]-1;
             int endPart=(!rev)?mat->colorPtr[color+1]:mat->colorPtr[color]-1;
             int incPart=(!rev)?1:-1;
 
 #pragma omp parallel for schedule(static)
-            for(int part=startPart; part!=endPart; part=part+incPart)
+            for(int i_part=0; i_part<(endPart-startPart)*incPart; ++i_part)
             {
+                int part=startPart+i_part*incPart;
                 int startRow=(!rev)?mat->partPtr[part]:mat->partPtr[part+1]-1;
                 int endRow=(!rev)?mat->partPtr[part+1]:mat->partPtr[part]-1;
                 int incRow=(!rev)?1:-1;
-                for(int row=startRow; row!=endRow; row=row+incRow)
+                for(int i_row=0; i_row<(endRow-startRow)*incRow; ++i_row)
                 {
+                    int row=startRow+i_row*incRow;
                     KACZ_KERNEL_BODY();
                 }
             }
@@ -383,15 +393,17 @@ void kacz(densemat* b, sparsemat* mat, densemat* x, bool rev)
         int endColor=(!rev)?mat->ncolors:-1;
         int incColor=(!rev)?1:-1;
 
-        for(int color=startColor; color!=endColor; color=color+incColor)
+        for(int i_color=0; i_color<(endColor-startColor)*incColor; ++i_color)
         {
+            int color=startColor+i_color*incColor;
             int startRow=(!rev)?mat->colorPtr[color]:mat->colorPtr[color+1]-1;
             int endRow=(!rev)?mat->colorPtr[color+1]:mat->colorPtr[color]-1;
             int incRow=(!rev)?1:-1;
 
 #pragma omp parallel for schedule(static)
-            for(int row=startRow; row!=endRow; row=row+incRow)
+            for(int i_row=0; i_row<(endRow-startRow)*incRow; ++i_row)
             {
+                int row=startRow+i_row*incRow;
                 KACZ_KERNEL_BODY();
             }
         }
