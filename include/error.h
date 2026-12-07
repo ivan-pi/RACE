@@ -42,13 +42,13 @@ enum RACE_error{
 
 char const* RACE_error_string(RACE_error e);
 
-#define RACE_FN(call) {\
-    RACE_error ret = RACE_SUCCESS;\
-    ret = call;\
-    if (ret != RACE_SUCCESS) {\
-        PRINT(RACE_ERROR,ANSI_COLOR_RED,"%s",RACE_error_string((RACE_error)ret));\
+#define RACE_FN(call)\
+do {\
+    RACE_error race_fn_ret_ = (call);\
+    if (race_fn_ret_ != RACE_SUCCESS) {\
+        RACE_PRINT(RACE_ERROR,ANSI_COLOR_RED,"%s",RACE_error_string(race_fn_ret_));\
     }\
-}\
+} while(0)
 
 
 #endif

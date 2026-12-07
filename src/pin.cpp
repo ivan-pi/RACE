@@ -25,6 +25,7 @@
 #include "zone_tree.h"
 #include "macros.h"
 #include "machine.h"
+#include "omp_compat.h"
 
 Pin::Pin(ZoneTree* zoneTree_, int SMT_, RACE::PinMethod method_):zoneTree(zoneTree_),machine(NULL),SMT(SMT_),method(method_)
 {
@@ -247,9 +248,11 @@ RACE_error Pin::pinApplication()
     #endif
     int resetNestedState = omp_get_max_active_levels();
     int resetDynamicState = omp_get_dynamic();
+#if RACE_OMP_NEEDS_SET_NESTED
     int resetNested = omp_get_nested();
     //set nested parallelism
     omp_set_nested(1);
+#endif
     //set nested parallelism
     omp_set_max_active_levels(zoneTree->maxStages()+2); //+2 for safety
     omp_set_dynamic(0);
@@ -258,7 +261,9 @@ RACE_error Pin::pinApplication()
 
     omp_set_max_active_levels(resetNestedState);
     omp_set_dynamic(resetDynamicState);
+#if RACE_OMP_NEEDS_SET_NESTED
     omp_set_nested(resetNested);
+#endif
 
     return ret;
 }

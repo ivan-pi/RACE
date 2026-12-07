@@ -36,7 +36,7 @@ LevelData& LevelData::operator=(const LevelData& other)
     {
         if(totalLevel != 0)
         {
-            ERROR_PRINT("Cannot assign levelData")
+            ERROR_PRINT("Cannot assign levelData");
         }
         totalLevel = other.totalLevel;
         levelRow = new int[totalLevel];

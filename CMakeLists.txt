@@ -72,6 +72,7 @@ set (HEADERS
     include/signal.h
     include/macros.h
     include/cpu_relax.h
+    include/omp_compat.h
     include/simdify.h
     include/sell_c_sigmize.h
     include/matrixPower.h

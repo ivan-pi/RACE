@@ -79,7 +79,7 @@ RACE::Traverse::Traverse(RACE::Graph *graph_, RACE::dist dist_, int rangeLo_, in
         if((rangeLo!=0) || (rangeHi!=graph->NROW))
         {
             INIT_BOUNDARY_STRUCTURE(boundaryRange, boundaryLevelData, NULL);
-            EXEC_BOUNDARY_STRUCTURE_wo_radius(boundaryRange, totalNodesIncBoundary += (_val_.hi - _val_.lo); minBoundary=std::min(minBoundary, _val_.lo); maxBoundary=std::max(maxBoundary, _val_.hi);)
+            EXEC_BOUNDARY_STRUCTURE_wo_radius(boundaryRange, totalNodesIncBoundary += (_val_.hi - _val_.lo); minBoundary=std::min(minBoundary, _val_.lo); maxBoundary=std::max(maxBoundary, _val_.hi););
             boundary_bm = new Bitmap((maxBoundary-minBoundary)+1);
             boundary_bm->reset();
             //printf("offset Boundary = %d\n", minBoundary);

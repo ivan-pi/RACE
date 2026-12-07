@@ -49,7 +49,11 @@
     }\
 */
 
+/* Run __VA_ARGS__ for every sub-block of zone parentIdx, then hand each child
+ * zone to this_fn on the sub-block's thread pool. The body may use children,
+ * blockPerThread, parentSubIdx and nThreads. Use as RECURSIVE_HELPER(...); */
 #define RECURSIVE_HELPER(this_fn, ...) \
+do {\
     std::vector<int>* children = &(zoneTree->at(parentIdx).children);\
     int blockPerThread = getBlockPerThread(zoneTree->dist, zoneTree->d2Type);\
     int totalSubBlocks = zoneTree->at(parentIdx).totalSubBlocks;\
@@ -76,7 +80,8 @@
                 tree[poolTreeIdx(parentIdx, parentSubIdx)].barrier();\
             }\
         }\
-   }\
+    }\
+} while(0)
 
 
 

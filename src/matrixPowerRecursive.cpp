@@ -26,13 +26,13 @@
 #include "config.h"
 
 #define UPDATE_INVPERM(_invPerm_, _perm_)\
-{\
+do {\
     _Pragma("omp parallel for schedule(static)")\
     for(int i=0; i<totalRows; ++i)\
     {\
-        _invPerm_[_perm_[i]] = i;\
+        (_invPerm_)[(_perm_)[i]] = i;\
     }\
-}\
+} while(0)
 
 mtxPowerRecursive::mtxPowerRecursive(RACE::Graph* graph_, int highestPower_, int numSharedCache_, double cacheSize_, double safetyFactor_, std::string mtxType_):graph(graph_), highestPower(highestPower_), numSharedCache(numSharedCache_), cacheSize(cacheSize_), safetyFactor(safetyFactor_), perm(NULL), invPerm(NULL), mtxType(mtxType_)
 {
@@ -109,25 +109,26 @@ int mtxPowerRecursive::get_cache_violation_cutoff(int stage)
 }
 
 #define READ_STAGE_DATA(_leaf_, _stage_mtxPower_, _readPermute_)\
-    _leaf_.hid = _stage_mtxPower_.getHopelessRegions();\
-    _leaf_.lp = _stage_mtxPower_.getLevelPtr();\
-    _leaf_.blp = _stage_mtxPower_.getBoundaryLevelPtr();\
-    _leaf_.unlockRow = _stage_mtxPower_.getUnlockRow();\
-    _leaf_.boundaryUnlockRow = _stage_mtxPower_.getBoundaryUnlockRow();\
-    _leaf_.unlockCtr = _stage_mtxPower_.getUnlockCtr();\
-    _leaf_.dangerRow = _stage_mtxPower_.getDangerRow();\
-    _leaf_.boundaryDangerRow = _stage_mtxPower_.getBoundaryDangerRow();\
+do {\
+    (_leaf_).hid = (_stage_mtxPower_).getHopelessRegions();\
+    (_leaf_).lp = (_stage_mtxPower_).getLevelPtr();\
+    (_leaf_).blp = (_stage_mtxPower_).getBoundaryLevelPtr();\
+    (_leaf_).unlockRow = (_stage_mtxPower_).getUnlockRow();\
+    (_leaf_).boundaryUnlockRow = (_stage_mtxPower_).getBoundaryUnlockRow();\
+    (_leaf_).unlockCtr = (_stage_mtxPower_).getUnlockCtr();\
+    (_leaf_).dangerRow = (_stage_mtxPower_).getDangerRow();\
+    (_leaf_).boundaryDangerRow = (_stage_mtxPower_).getBoundaryDangerRow();\
     if(_readPermute_)\
     {\
-        _stage_mtxPower_.getPerm(&perm_curStage, &_leaf_.nrows);\
+        (_stage_mtxPower_).getPerm(&perm_curStage, &(_leaf_).nrows);\
     }\
-    std::vector<int> _nodePtr_ = _stage_mtxPower_.getNodePtr();\
-    _leaf_.nodePtr = _nodePtr_;\
+    std::vector<int> _nodePtr_ = (_stage_mtxPower_).getNodePtr();\
+    (_leaf_).nodePtr = _nodePtr_;\
     /*create unitPtr*/\
     int _n_nodes_ = _nodePtr_.size()-1;\
-    std::vector<int> _hopelessNodePtr_ = _stage_mtxPower_.getHopelessNodePtr();\
-    _leaf_.unitNodePtr.push_back(0);\
-    _leaf_.unitPtr.push_back(_nodePtr_[0]);\
+    std::vector<int> _hopelessNodePtr_ = (_stage_mtxPower_).getHopelessNodePtr();\
+    (_leaf_).unitNodePtr.push_back(0);\
+    (_leaf_).unitPtr.push_back(_nodePtr_[0]);\
     for(int n=0; n<_n_nodes_; ++n)\
     {\
         /*int levelNodeStart = _nodePtr_[n];*/\
@@ -135,23 +136,26 @@ int mtxPowerRecursive::get_cache_violation_cutoff(int stage)
         for(int hn=_hopelessNodePtr_[n]; hn<_hopelessNodePtr_[n+1]; ++hn)\
         {\
             printf("@@@@@@@@@ hopelessNodePtr[%d] = %d, hopelessNodePtr[%d] = %d\n", n, _hopelessNodePtr_[n], n+1, _hopelessNodePtr_[n+1]);\
-            _leaf_.unitPtr.push_back(_leaf_.hid[hn]); \
-            _leaf_.unitPtr.push_back(_leaf_.hid[hn]+1); \
+            (_leaf_).unitPtr.push_back((_leaf_).hid[hn]); \
+            (_leaf_).unitPtr.push_back((_leaf_).hid[hn]+1); \
         }\
-        if(_leaf_.unitPtr.back() != levelNodeEnd) /*if there is no hopeless in last unit, make a dummy*/\
+        if((_leaf_).unitPtr.back() != levelNodeEnd) /*if there is no hopeless in last unit, make a dummy*/\
         {\
-            _leaf_.unitPtr.push_back(levelNodeEnd);\
-            _leaf_.unitPtr.push_back(levelNodeEnd);\
+            (_leaf_).unitPtr.push_back(levelNodeEnd);\
+            (_leaf_).unitPtr.push_back(levelNodeEnd);\
         }\
-        _leaf_.unitNodePtr.push_back(_leaf_.unitPtr.size()-1);\
-    }
+        (_leaf_).unitNodePtr.push_back((_leaf_).unitPtr.size()-1);\
+    }\
+} while(0)
 
 #define COPY_TO_PLAIN_INT_PTR(_vec_, _plain_)\
-    _plain_ = new int[_vec_.size()];\
-    for(int i=0; i<(int)_vec_.size(); ++i)\
+do {\
+    (_plain_) = new int[(_vec_).size()];\
+    for(int i=0; i<(int)(_vec_).size(); ++i)\
     {\
-        _plain_[i] = _vec_[i];\
+        (_plain_)[i] = (_vec_)[i];\
     }\
+} while(0)
 
 void mtxPowerRecursive::recursivePartition(int parentIdx)
 {
@@ -355,10 +359,10 @@ void mtxPowerRecursive::findPartition()
     bool printCheck = true;
     if(printCheck && haveMPI){
         printf("\n-------------- distFromRemotePtr check --------------\n");
-        printf("distFromRemotePtr->size() = %i\n", distFromRemotePtr->size());
+        printf("distFromRemotePtr->size() = %zu\n", distFromRemotePtr->size());
         if(distFromRemotePtr->size() != 0) {
             printf("distFromRemotePtr = [");
-            for(int i = 0; i < distFromRemotePtr->size(); ++i){
+            for(size_t i = 0; i < distFromRemotePtr->size(); ++i){
                 if(i == (distFromRemotePtr->size() - 1)){
                     printf("%i", distFromRemotePtr->at(i));
                     break;

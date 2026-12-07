@@ -29,6 +29,67 @@
 #include "timing.h"
 #include <algorithm>
 #include "config.h"
+#include "macros.h"
+
+/* Argument packing for the internal callbacks below. Kept out of the
+ * installed interface.h, whose users (e.g. the examples) define their own
+ * DECODE_/DELETE_ macros. */
+struct matValArg
+{
+    int nrow;
+    int *rowPtr;
+    int *col;
+    double *val;
+    double *x;
+};
+
+#define ENCODE_ARG(_nrow_, _rowPtr_, _col_, _val_, _x_)\
+    matValArg *newArg_ = new matValArg;\
+    newArg_->nrow = _nrow_;\
+    newArg_->rowPtr = _rowPtr_;\
+    newArg_->col = _col_;\
+    newArg_->val = _val_;\
+    newArg_->x = _x_;\
+    void *voidArg = (void*) newArg_;
+
+#define DECODE_ARG(_voidArg_)\
+    matValArg *nonVoidArg_ = (matValArg*) _voidArg_;\
+    int nrow = nonVoidArg_->nrow;\
+    int* rowPtr = nonVoidArg_->rowPtr;\
+    int* col = nonVoidArg_->col;\
+    double* val = nonVoidArg_->val;\
+    double* x = nonVoidArg_->x;\
+
+#define DELETE_ARG()\
+    delete newArg_;
+
+struct matValNumaLocalArg
+{
+    int nrow;
+    int **rowPtr;
+    int **col;
+    double **val;
+    double *x;
+};
+
+
+#define ENCODE_NUMA_LOCAL_ARG(_nrow_, _rowPtr_, _col_, _val_, _x_)\
+    matValNumaLocalArg *newArg_ = new matValNumaLocalArg;\
+    newArg_->nrow = _nrow_;\
+    newArg_->rowPtr = _rowPtr_;\
+    newArg_->col = _col_;\
+    newArg_->val = _val_;\
+    newArg_->x = _x_;\
+    void *voidArg = (void*) newArg_;
+
+#define DECODE_NUMA_LOCAL_ARG(_voidArg_)\
+    matValNumaLocalArg *nonVoidArg_ = (matValNumaLocalArg*) _voidArg_;\
+    int nrow = nonVoidArg_->nrow;\
+    int** rowPtr = nonVoidArg_->rowPtr;\
+    int** col = nonVoidArg_->col;\
+    double** val = nonVoidArg_->val;\
+    double* x = nonVoidArg_->x;\
+
 
 RACE::Interface::Interface(int nrow_,int nthreads_, RACE::dist dist_, int *rowPtr_, int *col_, bool symm_hint, int SMT_, RACE::PinMethod pinMethod_, int *initPerm_, int *initInvPerm_, RACE::d2Method d2Type_, RACE::LBTarget lbTarget_):graph(NULL),nrow(nrow_),distance(dist_),d2Type(d2Type_),lbTarget(lbTarget_),requestedThreads(nthreads_),availableThreads(-1),SMT(SMT_),pinMethod(pinMethod_),pool(NULL),initPerm(initPerm_),initInvPerm(initInvPerm_),rowPtr(rowPtr_),col(col_),zoneTree(NULL),powerCalculator(NULL), highestPower(1), highestSubPower(1)
 {
@@ -61,6 +122,8 @@ RACE::Interface::~Interface()
 
 // TODO: needed when?
 void RACE::Interface::passGlobalRows(int globalStartRow, int globalEndRow){
+    UNUSED(globalStartRow);
+    UNUSED(globalEndRow);
     // TODO: Affix these to Graph object 
     // graph->globalStartRow = globalStartRow;
     // graph->globalEndRow = globalEndRow;
@@ -940,7 +1003,7 @@ void RACE::Interface::numaInitRowPtr(int *rowPtr_)
     }
     else
     {
-        ERROR_PRINT("NUMA not implemented for coloring")
+        ERROR_PRINT("NUMA not implemented for coloring");
     }
 }
 
@@ -983,7 +1046,7 @@ void RACE::Interface::numaInitRowPtr(int **rowPtr_)
     }
     else
     {
-        ERROR_PRINT("NUMA not implemented for coloring")
+        ERROR_PRINT("NUMA not implemented for coloring");
     }
 }
 
@@ -1047,7 +1110,7 @@ void RACE::Interface::numaInitMtxVec(int *rowPtr_, int *col_, double *val_, doub
     }
     else
     {
-        ERROR_PRINT("NUMA not implemented for coloring")
+        ERROR_PRINT("NUMA not implemented for coloring");
     }
     UNUSED(power_);
 }
@@ -1087,7 +1150,7 @@ void RACE::Interface::numaInitMtxVec(int **rowPtr_, int **col_, double **val_, i
     }
     else
     {
-        ERROR_PRINT("NUMA not implemented for coloring")
+        ERROR_PRINT("NUMA not implemented for coloring");
     }
     UNUSED(power_);
 }
@@ -1114,7 +1177,8 @@ int RACE::Interface::getHighestPower()
 
 inline void MAT_NUM_VEC_ACCESSES(int start, int end, int pow, int numa_domain, void* args)
 {
-    DECODE_ARG(args);
+    UNUSED(numa_domain);
+    double* x = ((matValArg*) args)->x;
 
     for(int row=start; row<end; ++row)
     {
