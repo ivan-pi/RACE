@@ -154,7 +154,7 @@ RACE_error Machine::pinThread(int logicalPUid, int logicalNodeid)
 {
     RACE_error ret = RACE_SUCCESS;
 
-    if( (logicalNodeid >= numNode) && (logicalPUid >= getNumPuInNode(logicalNodeid)) )
+    if( (logicalNodeid < 0) || (logicalNodeid >= numNode) || (logicalPUid < 0) || (logicalPUid >= getNumPuInNode(logicalNodeid)) )
     {
         ERROR_PRINT("Node/PU requested to bind does not exist");
         ret = RACE_ERR_HWLOC;
