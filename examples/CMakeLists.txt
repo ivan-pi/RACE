@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 2.8)
+cmake_minimum_required(VERSION 3.10...3.31)
 include(ExternalProject)
 
 # project name
@@ -8,8 +8,13 @@ project(RACE_example CXX C)
 
 include(${PROJECT_SOURCE_DIR}/cmake/OptimizeForArchitecture.cmake)
 
-AutodetectHostArchitecture()
-OptimizeForArchitecture()
+# OptimizeForArchitecture() only knows x86 CPUs; on Arm skip it.
+if (CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
+    set(TARGET_ARCHITECTURE "${CMAKE_SYSTEM_PROCESSOR}")
+else()
+    AutodetectHostArchitecture()
+    OptimizeForArchitecture()
+endif()
 
 
 #if (NOT BUILD_SHARED_LIBS)
@@ -17,15 +22,24 @@ OptimizeForArchitecture()
 #    set(BUILD_SHARED_LIBS ON CACHE BOOL "Set to ON/OFF for shared/static library build.")
 #endif()
 
+# SIMD width in doubles for the perf-test/example kernels' `omp simd simdlen`.
+# Default from the x86 detection (AVX-512: 8, AVX/AVX2: 4, SSE: 2), 2 on Arm
+# (NEON is 128 bit), otherwise 1. Override with -DRACE_VECTOR_LENGTH=<n>,
+# e.g. 8 for 512-bit SVE (A64FX).
 if(USE_AVX512F)
-    set(VECTOR_LENGTH 8)
+    set(_race_default_vl 8)
 elseif(USE_AVX OR USE_AVX2)
-    set(VECTOR_LENGTH 4)
-elseif(USE_SSE2 OR USE_SSE3 OR SSE4_1 OR SSE4_2 OR SSE_4a)
-    set(VECTOR_LENGTH 2)
+    set(_race_default_vl 4)
+elseif(USE_SSE2 OR USE_SSE3 OR USE_SSE4_1 OR USE_SSE4_2 OR USE_SSE4A)
+    set(_race_default_vl 2)
+elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(arm64|aarch64|ARM64)$")
+    set(_race_default_vl 2)
 else()
-    set(VECTOR_LENGTH 1)
+    set(_race_default_vl 1)
 endif()
+set(RACE_VECTOR_LENGTH ${_race_default_vl} CACHE STRING "SIMD width in doubles for the perf-test and example kernels (omp simd simdlen)")
+set(VECTOR_LENGTH ${RACE_VECTOR_LENGTH})
+message(STATUS "Kernel SIMD width (VECTOR_LENGTH): ${VECTOR_LENGTH}")
 
 
 set(CMAKE_PREFIX_PATH ${RACE_DIR})
